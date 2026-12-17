@@ -226,3 +226,20 @@ object CatalogAge {
     fun isStale(lastSyncMs: Long, nowMs: Long): Boolean =
         lastSyncMs <= 0 || nowMs < lastSyncMs || nowMs - lastSyncMs >= MAX_AGE_MS
 }
+
+/**
+ * Runs [load] once, the first time [ensure] is called while [ready]. A call before that loads
+ * nothing and doesn't count, so the load runs again on a later call.
+ */
+class LoadWhenReady(private val ready: () -> Boolean, private val load: () -> Unit) {
+    @Volatile private var loaded = false
+
+    fun ensure() {
+        if (loaded || !ready()) return
+        synchronized(this) {
+            if (loaded) return
+            load()
+            loaded = true
+        }
+    }
+}

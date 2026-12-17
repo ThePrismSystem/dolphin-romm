@@ -307,3 +307,31 @@ class CatalogAgeTest {
         assertTrue(CatalogAge.isStale(lastSyncMs = 5 * day, nowMs = 4 * day))
     }
 }
+
+class LoadWhenReadyTest {
+    private var ready = false
+    private var loads = 0
+    private val library = LoadWhenReady({ ready }) { loads++ }
+
+    @Test
+    fun loadsNothingBeforeItIsReady() {
+        library.ensure()
+        assertEquals(0, loads)
+    }
+
+    @Test
+    fun aCallBeforeItIsReadyDoesNotCountAsLoaded() {
+        library.ensure()
+        ready = true
+        library.ensure()
+        assertEquals(1, loads)
+    }
+
+    @Test
+    fun loadsOnlyOnce() {
+        ready = true
+        library.ensure()
+        library.ensure()
+        assertEquals(1, loads)
+    }
+}

@@ -7,6 +7,7 @@ import android.net.TrafficStats
 import android.os.Process
 import android.util.Base64
 import androidx.lifecycle.Observer
+import androidx.lifecycle.asFlow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -30,6 +32,7 @@ import org.dolphinemu.dolphinemu.services.GameFileCacheManager
 import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 import org.dolphinemu.dolphinemu.utils.AfterDirectoryInitializationRunner
 import org.dolphinemu.dolphinemu.utils.DirectoryInitialization
+import org.dolphinemu.dolphinemu.utils.DirectoryInitialization.DirectoryInitializationState
 import org.dolphinemu.dolphinemu.utils.Log
 import java.io.File
 import java.security.KeyStore
@@ -77,8 +80,12 @@ object RomMManager {
     @Volatile private var connected = false
     @Volatile private var catalog: List<RomMFile> = emptyList()
     @Volatile private var links: Map<String, RomMGameLink> = emptyMap()
-    private val libraryLoadLock = Any()
-    @Volatile private var libraryLoaded = false
+    /**
+     * The stored listing is in Dolphin's user directory, which isn't set up right away (after an
+     * update, Dolphin first copies its system files). Read before then, the listing came back empty
+     * but counted as loaded, and the next rescan dropped every RomM game from the game list.
+     */
+    private val storedLibrary = LoadWhenReady(DirectoryInitialization::areDolphinDirectoriesReady, ::loadStoredLibrary)
 
     /** Completed once app startup has created the engine; a launcher can boot a game before that. */
     private val engineStarted = CompletableDeferred<Unit>()
@@ -306,16 +313,7 @@ object RomMManager {
     }
 
     /** The last listing and game links, so RomM games stay listed while offline. */
-    private fun ensureLibraryLoaded() {
-        if (libraryLoaded) return
-        synchronized(libraryLoadLock) {
-            if (libraryLoaded) return
-            loadStoredLibrary()
-            // Only now: callers that see the flag skip the lock and read the listing directly. Set
-            // earlier, a rescan at startup got an empty listing and dropped every RomM game.
-            libraryLoaded = true
-        }
-    }
+    private fun ensureLibraryLoaded() = storedLibrary.ensure()
 
     private fun loadStoredLibrary() {
         runCatching {
@@ -352,6 +350,9 @@ object RomMManager {
         if (!rescanning) return
         scanJob = scope.launch {
             try {
+                // A rescan is flagged before Dolphin's directories are set up, and runs only after.
+                DirectoryInitialization.getDolphinDirectoriesState().asFlow()
+                    .first { it == DirectoryInitializationState.DOLPHIN_DIRECTORIES_INITIALIZED }
                 ensureLibraryLoaded()
                 val counter = ScanCounter.forScan(catalog, cachedRomMPaths, tabsByFolder)
                 if (counter.total == 0) return@launch
