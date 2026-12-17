@@ -53,6 +53,9 @@ object RomMNative {
 
     @JvmStatic external fun stats(): String?
 
+    /** Catalog file ids opened since the last call. */
+    @JvmStatic external fun takeOpenedFileIds(): LongArray
+
     @JvmStatic external fun resultString(result: Int): String
 
     @JvmStatic external fun version(): String

@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include <romm/romm.h>
 
@@ -33,4 +34,8 @@ struct KnownFile
 void SetKnownFiles(std::unordered_map<u64, KnownFile> files);
 
 std::optional<u64> ParseFileId(std::string_view path);
+
+// The ids of catalog files opened since the last call. Lets the app show how far a game-list scan
+// has got reading RomM games.
+std::vector<u64> TakeOpenedFileIds();
 }  // namespace RomM

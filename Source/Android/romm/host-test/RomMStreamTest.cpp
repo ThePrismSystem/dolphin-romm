@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
@@ -93,6 +94,11 @@ TEST(RomMStreamTest, DolphinReadsAGameStreamedFromRomM)
     known.emplace(file.id, RomM::KnownFile{PathOf(file), file.size});
   RomM::InstallEngine(engine);
   RomM::SetKnownFiles(known);
+  RomM::TakeOpenedFileIds();
+
+  // Looking a file up doesn't open it.
+  ASSERT_TRUE(File::Exists(PathOf(files.front())));
+  EXPECT_TRUE(RomM::TakeOpenedFileIds().empty());
 
   bool found = false;
   for (const CatalogFile& file : files)
@@ -119,6 +125,16 @@ TEST(RomMStreamTest, DolphinReadsAGameStreamedFromRomM)
     }
   }
   EXPECT_TRUE(found) << "no streamed disc reported game ID " << game_id;
+
+  // Every file read above is reported once, then the list starts over.
+  std::vector<u64> opened = RomM::TakeOpenedFileIds();
+  std::sort(opened.begin(), opened.end());
+  std::vector<u64> expected;
+  for (const CatalogFile& file : files)
+    expected.push_back(file.id);
+  std::sort(expected.begin(), expected.end());
+  EXPECT_EQ(opened, expected);
+  EXPECT_TRUE(RomM::TakeOpenedFileIds().empty());
 
   EXPECT_FALSE(File::Exists("romm://999999999/missing.iso"));
   // A known id with another file name (e.g. a derived cover path) is not that file.

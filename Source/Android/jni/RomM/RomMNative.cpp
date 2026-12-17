@@ -173,6 +173,16 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_setKnownFi
   RomM::SetKnownFiles(std::move(known));
 }
 
+JNIEXPORT jlongArray JNICALL
+Java_org_dolphinemu_dolphinemu_romm_RomMNative_takeOpenedFileIds(JNIEnv* env, jclass)
+{
+  const std::vector<u64> ids = RomM::TakeOpenedFileIds();
+  const std::vector<jlong> values(ids.begin(), ids.end());
+  jlongArray result = env->NewLongArray(jsize(values.size()));
+  env->SetLongArrayRegion(result, 0, jsize(values.size()), values.data());
+  return result;
+}
+
 JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_getSettings(JNIEnv* env,
                                                                                       jclass)
 {
