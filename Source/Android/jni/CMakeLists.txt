@@ -67,6 +67,8 @@ PRIVATE
     ${PROJECT_SOURCE_DIR}/Externals/VulkanMemoryAllocator/include
 )
 
+include(RomM/RomM.cmake)  # RomM
+
 file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/Source/Android/app/src/main/assets/)
 file(REMOVE_RECURSE ${PROJECT_SOURCE_DIR}/Source/Android/app/src/main/assets/Sys/)
 file(COPY ${PROJECT_SOURCE_DIR}/Data/Sys DESTINATION ${PROJECT_SOURCE_DIR}/Source/Android/app/src/main/assets/)
