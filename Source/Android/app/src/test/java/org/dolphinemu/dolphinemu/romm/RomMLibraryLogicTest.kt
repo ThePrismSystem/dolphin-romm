@@ -343,10 +343,10 @@ class RomMCoverPathsTest {
     }
 
     @Test
-    fun keepsOnlyRomsWithACover() {
-        val page = """{"items":[{"id":2,"path_cover_large":"/a.png"},{"id":3,"path_cover_large":""},
-            {"id":4,"path_cover_large":null},{"id":5}],"total":4}"""
-        assertEquals(mapOf(2L to "/a.png"), RomMCoverPaths.coversOnPage(page).covers)
+    fun usesTheSmallCoverAndKeepsOnlyRomsWithOne() {
+        val page = """{"items":[{"id":2,"path_cover_large":"/big.png","path_cover_small":"/small.png"},
+            {"id":3,"path_cover_small":""},{"id":4,"path_cover_small":null},{"id":5}],"total":4}"""
+        assertEquals(mapOf(2L to "/small.png"), RomMCoverPaths.coversOnPage(page).covers)
         assertEquals(4, RomMCoverPaths.coversOnPage(page).total)
     }
 

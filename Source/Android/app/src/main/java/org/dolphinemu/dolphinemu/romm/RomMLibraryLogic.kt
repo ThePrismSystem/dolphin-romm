@@ -262,7 +262,8 @@ object RomMCoverPaths {
         val items = root.getValue("items").jsonArray
         val covers = items.mapNotNull { item ->
             val rom = item.jsonObject
-            val path = rom["path_cover_large"]?.jsonPrimitive?.contentOrNull
+            // The small cover is about the size of a grid card.
+            val path = rom["path_cover_small"]?.jsonPrimitive?.contentOrNull
             if (path.isNullOrEmpty()) null else rom.getValue("id").jsonPrimitive.long to path
         }.toMap()
         return CoverPage(covers, items.size, root.getValue("total").jsonPrimitive.int)
