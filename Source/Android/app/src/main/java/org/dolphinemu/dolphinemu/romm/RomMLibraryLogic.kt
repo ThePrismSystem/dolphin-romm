@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package org.dolphinemu.dolphinemu.romm
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** Paths of the form `romm://<file id>/<file name>`, which the native RomM glue streams. */
+object RomMPaths {
+    const val PREFIX = "romm://"
+
+    // Formats that Dolphin reads through DirectIOFile and so can stream. NFS needs sibling
+    // files and DOL/ELF are read differently, so they are left out.
+    private val STREAMABLE_EXTENSIONS =
+        setOf("iso", "gcm", "tgc", "wbfs", "ciso", "gcz", "wia", "rvz", "wad")
+
+    fun isRomMPath(path: String): Boolean = path.startsWith(PREFIX)
+
+    fun build(fileId: Long, fileName: String): String =
+        "$PREFIX$fileId/${fileName.replace('/', '_')}"
+
+    fun fileId(path: String): Long? {
+        if (!isRomMPath(path)) return null
+        val digits = path.substring(PREFIX.length).substringBefore('/')
+        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
+        return digits.toLongOrNull()
+    }
+
+    fun isSupportedFileName(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in STREAMABLE_EXTENSIONS
+}
+
+/** One file of the RomM-On-Demand catalog, as `romm_engine_list_files` describes it. */
+@Serializable
+data class RomMFile(
+    @SerialName("file_id") val fileId: Long,
+    @SerialName("rom_id") val romId: Long,
+    val filename: String,
+    @SerialName("size_bytes") val sizeBytes: Long,
+    @SerialName("platform_slug") val platformSlug: String? = null,
+) {
+    val path: String get() = RomMPaths.build(fileId, filename)
+}
+
+object RomMCatalog {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(RomMFile.serializer())
+
+    fun parse(text: String): List<RomMFile> = json.decodeFromString(serializer, text)
+
+    fun encode(files: List<RomMFile>): String = json.encodeToString(serializer, files)
+
+    fun playable(files: List<RomMFile>): List<RomMFile> =
+        files.filter { RomMPaths.isSupportedFileName(it.filename) }
+}
+
+/** What the game list needs to know about a game to compare it with others. */
+data class GameInfo(val path: String, val gameId: String, val revision: Int, val discNumber: Int)
+
+/** Which RomM file and ROM a game ID was matched to. */
+@Serializable
+data class RomMGameLink(val romId: Long, val fileId: Long, val fileName: String = "")
+
+object RomMGameList {
+    /**
+     * Drops RomM entries for which a local copy of the exact same game (game ID, revision and disc
+     * number) exists, so that the local copy is the only one shown.
+     */
+    fun <T> hideRemoteDuplicates(games: List<T>, info: (T) -> GameInfo): List<T> {
+        val localKeys = games.map(info)
+            .filter { !RomMPaths.isRomMPath(it.path) && it.gameId.isNotEmpty() }
+            .map { Triple(it.gameId, it.revision, it.discNumber) }
+            .toSet()
+        return games.filter {
+            val game = info(it)
+            !RomMPaths.isRomMPath(game.path) || game.gameId.isEmpty() ||
+                Triple(game.gameId, game.revision, game.discNumber) !in localKeys
+        }
+    }
+
+    /**
+     * Maps each game ID found among the RomM entries to the RomM ROM its saves belong to.
+     * Multi-disc and multi-revision games share their saves, so one ROM is chosen per game ID:
+     * the first disc, then the newest revision, then the lowest file id.
+     */
+    fun <T> romIdsByGameId(
+        games: List<T>,
+        romIdOfFile: Map<Long, Long>,
+        info: (T) -> GameInfo,
+    ): Map<String, RomMGameLink> {
+        val candidates = games.map(info).mapNotNull { game ->
+            val fileId = RomMPaths.fileId(game.path) ?: return@mapNotNull null
+            val romId = romIdOfFile[fileId] ?: return@mapNotNull null
+            if (game.gameId.isEmpty()) null else Triple(game, fileId, romId)
+        }
+        return candidates
+            .groupBy { it.first.gameId }
+            .mapValues { (_, entries) ->
+                val best = entries.sortedWith(
+                    compareBy<Triple<GameInfo, Long, Long>> { it.first.discNumber }
+                        .thenByDescending { it.first.revision }
+                        .thenBy { it.second }
+                ).first()
+                RomMGameLink(best.third, best.second, best.first.path.substringAfterLast('/'))
+            }
+    }
+}

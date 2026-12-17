@@ -194,6 +194,11 @@ class MainPresenter(private val mainView: MainView, private val activity: Fragme
             true
         }
 
+        R.id.menu_romm -> { // RomM
+            org.dolphinemu.dolphinemu.romm.RomMSettingsActivity.launch(activity)
+            true
+        }
+
         R.id.menu_about -> {
             showAboutDialog()
             false

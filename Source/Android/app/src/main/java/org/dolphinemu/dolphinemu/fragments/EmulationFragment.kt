@@ -253,7 +253,9 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
                     val paths = requireNotNull(gamePaths) {
                         "Cannot start emulation without any game paths"
                     }
+                    org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.beforeBoot(paths) // RomM
                     NativeLibrary.Run(paths, riivolution)
+                    org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.afterExit(paths) // RomM
                 }
                 EmulationActivity.stopIgnoringLaunchRequests()
             }, "NativeEmulation")

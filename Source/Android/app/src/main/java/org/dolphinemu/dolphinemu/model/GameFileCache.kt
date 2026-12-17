@@ -84,7 +84,8 @@ class GameFileCache {
         fun getAllGamePaths(): Array<String> {
             val recursiveScan = BooleanSetting.MAIN_RECURSIVE_ISO_PATHS.boolean
             val folderPaths = getFolderPaths(true)
-            return getAllGamePaths(folderPaths, recursiveScan)
+            return getAllGamePaths(folderPaths, recursiveScan) +
+                org.dolphinemu.dolphinemu.romm.RomMManager.gamePaths() // RomM
         }
 
         @JvmStatic
