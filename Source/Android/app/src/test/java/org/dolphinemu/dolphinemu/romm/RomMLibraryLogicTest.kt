@@ -228,6 +228,16 @@ class RomMPlatformsTest {
             RomMPlatforms.tabsByFolder(platforms)
         )
     }
+
+    @Test
+    fun listsTheIdsOfGameCubeAndWiiPlatforms() {
+        val platforms = listOf(
+            RemotePlatform(slug = "ngc", fsSlug = "gc", id = 7),
+            RemotePlatform(slug = "nes", fsSlug = "nes", id = 8),
+            RemotePlatform(slug = "wii", fsSlug = "wii", id = 9),
+        )
+        assertEquals(listOf(7L, 9L), RomMPlatforms.libraryPlatformIds(platforms))
+    }
 }
 
 class LibraryStepsTest {
@@ -305,6 +315,46 @@ class CatalogAgeTest {
     @Test
     fun aClockThatWentBackwardsCountsAsStale() {
         assertTrue(CatalogAge.isStale(lastSyncMs = 5 * day, nowMs = 4 * day))
+    }
+}
+
+class RomMCoverPathsTest {
+    private val big = "/assets/romm/resources/roms/2/2/cover/big.png?ts=2026-12-17 17:43:33"
+
+    @Test
+    fun encodesTheSpaceInTheTimestamp() {
+        assertEquals(
+            "/assets/romm/resources/roms/2/2/cover/big.png?ts=2026-12-17%2017:43:33",
+            RomMCoverPaths.encode(big)
+        )
+    }
+
+    @Test
+    fun encodesOtherCharactersAsUtf8() {
+        assertEquals("/covers/Pok%C3%A9mon%23.png", RomMCoverPaths.encode("/covers/Pokémon#.png"))
+    }
+
+    @Test
+    fun aChangedCoverGetsANewFileName() {
+        val updated = big.replace("17:43:33", "18:00:00")
+        assertEquals(RomMCoverPaths.fileName(2, big), RomMCoverPaths.fileName(2, big))
+        assertFalse(RomMCoverPaths.fileName(2, big) == RomMCoverPaths.fileName(2, updated))
+        assertFalse(RomMCoverPaths.fileName(2, big) == RomMCoverPaths.fileName(3, big))
+    }
+
+    @Test
+    fun usesTheSmallCoverAndKeepsOnlyRomsWithOne() {
+        val page = """{"items":[{"id":2,"path_cover_large":"/big.png","path_cover_small":"/small.png"},
+            {"id":3,"path_cover_small":""},{"id":4,"path_cover_small":null},{"id":5}],"total":4}"""
+        assertEquals(mapOf(2L to "/small.png"), RomMCoverPaths.coversOnPage(page).covers)
+        assertEquals(4, RomMCoverPaths.coversOnPage(page).total)
+    }
+
+    @Test
+    fun filesOfCoversNoLongerListedAreStale() {
+        val covers = mapOf(2L to big)
+        val current = RomMCoverPaths.fileName(2, big)
+        assertEquals(setOf("2-old.img"), RomMCoverPaths.stale(setOf(current, "2-old.img"), covers))
     }
 }
 

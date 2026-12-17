@@ -31,10 +31,15 @@ class GameCoverFetcher(
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val customCoverUri = CoilUtils.findCustomCover(game)
+        // RomM: the game's cover from RomM, if it has one
+        val rommCover = if (customCoverUri == null) org.dolphinemu.dolphinemu.romm.RomMCovers.coverFile(game) else null
         val builder = ImageRequest.Builder(DolphinApplication.getAppContext())
         var dataSource = DataSource.DISK
         val drawable: Drawable? = if (customCoverUri != null) {
             val request = builder.data(customCoverUri).error(R.drawable.no_banner).build()
+            DolphinApplication.getAppContext().imageLoader.executeBlocking(request).drawable
+        } else if (rommCover != null) { // RomM
+            val request = builder.data(rommCover).error(R.drawable.no_banner).build()
             DolphinApplication.getAppContext().imageLoader.executeBlocking(request).drawable
         } else if (BooleanSetting.MAIN_USE_GAME_COVERS.boolean) {
             val request = builder.data(
@@ -62,7 +67,8 @@ class GameCoverFetcher(
 }
 
 class GameCoverKeyer : Keyer<GameFile> {
-    override fun key(data: GameFile, options: Options): String = data.getGameId() + data.getPath()
+    override fun key(data: GameFile, options: Options): String = data.getGameId() + data.getPath() +
+        org.dolphinemu.dolphinemu.romm.RomMCovers.coverKey(data) // RomM
 }
 
 object CoilUtils {

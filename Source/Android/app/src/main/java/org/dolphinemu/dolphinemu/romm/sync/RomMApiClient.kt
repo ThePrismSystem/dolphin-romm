@@ -5,6 +5,7 @@ package org.dolphinemu.dolphinemu.romm.sync
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.dolphinemu.dolphinemu.romm.RemotePlatform
+import org.dolphinemu.dolphinemu.romm.RomMCoverPaths
 import org.dolphinemu.dolphinemu.romm.RomMCredentials
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -23,6 +24,26 @@ class RomMApiClient(private val credentials: RomMCredentials) {
 
     fun listPlatforms(): List<RemotePlatform> =
         json.decodeFromString(ListSerializer(RemotePlatform.serializer()), String(request("GET", "/api/platforms")))
+
+    /** The cover path of every ROM on [platformIds] that has a cover, by ROM id. */
+    fun listCovers(platformIds: List<Long>): Map<Long, String> {
+        if (platformIds.isEmpty()) return emptyMap()
+        val platforms = platformIds.joinToString("") { "&platform_ids=$it" }
+        val covers = HashMap<Long, String>()
+        var offset = 0
+        while (true) {
+            val page = RomMCoverPaths.coversOnPage(String(request(
+                "GET",
+                "/api/roms?limit=$COVER_PAGE_SIZE&offset=$offset&with_files=false&with_char_index=false" +
+                    "&with_filter_values=false&with_rom_id_index=false&with_total=true$platforms"
+            )))
+            covers.putAll(page.covers)
+            offset += page.items
+            if (page.items == 0 || offset >= page.total) return covers
+        }
+    }
+
+    fun downloadCover(coverPath: String): ByteArray = request("GET", RomMCoverPaths.encode(coverPath))
 
     fun listSaves(romId: Long): List<RemoteAsset> =
         json.decodeFromString(assetList, String(request("GET", "/api/saves?rom_id=$romId&slot=$SLOT")))
@@ -80,6 +101,7 @@ class RomMApiClient(private val credentials: RomMCredentials) {
 
     companion object {
         const val SLOT = "autosave"
+        private const val COVER_PAGE_SIZE = 100
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 60_000
         private const val MAX_ERROR_CHARS = 200

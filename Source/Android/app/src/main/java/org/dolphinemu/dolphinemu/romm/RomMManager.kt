@@ -68,6 +68,7 @@ object RomMManager {
 
     /** The game-grid tab for each RomM library folder, from the server's platform list. */
     @Volatile private var tabsByFolder: Map<String, PlatformTab> = emptyMap()
+    @Volatile private var libraryPlatformIds: List<Long> = emptyList()
     @Volatile private var cachedRomMPaths: Set<String> = emptySet()
     private var scanJob: Job? = null // main thread only
 
@@ -225,13 +226,17 @@ object RomMManager {
 
         connected = true
         if (synchronize) prefs.lastCatalogSync = System.currentTimeMillis()
-        runCatching { RomMPlatforms.tabsByFolder(RomMApiClient(credentials).listPlatforms()) }
-            .onSuccess { tabsByFolder = it }
+        runCatching { RomMApiClient(credentials).listPlatforms() }
+            .onSuccess {
+                tabsByFolder = RomMPlatforms.tabsByFolder(it)
+                libraryPlatformIds = RomMPlatforms.libraryPlatformIds(it)
+            }
             .onFailure { Log.warning("[RomM] Listing platforms failed: ${it.message}") }
         refreshListing()
         markScanPending()
         _status.value = Status.Connected(catalog.size)
         requestRescan()
+        scope.launch { RomMCovers.refresh(credentials, libraryPlatformIds, relist = synchronize) }
         true
     }
 
@@ -261,7 +266,10 @@ object RomMManager {
             _status.value = Status.Connected(catalog.size)
             true
         }
-        if (refreshed) requestRescan()
+        if (refreshed) {
+            requestRescan()
+            prefs.credentials?.let { scope.launch { RomMCovers.refresh(it, libraryPlatformIds, relist = true) } }
+        }
         refreshed
     }
 
