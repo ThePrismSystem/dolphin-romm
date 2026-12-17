@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <deque>
+#include <future>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -16,6 +18,7 @@
 #include "Common/FileSearch.h"
 #include "Common/FileUtil.h"
 #include "Common/IOFile.h"
+#include "Common/VirtualFile.h"
 
 #include "DiscIO/DirectoryBlob.h"
 
@@ -24,6 +27,8 @@
 namespace UICommon
 {
 static constexpr u32 CACHE_REVISION = 27;  // Last changed in PR 13844
+// RomM fork: how many games on a virtual file system Update reads at the same time.
+static constexpr size_t VIRTUAL_GAMES_READ_AT_ONCE = 8;
 
 std::vector<std::string> FindAllGamePaths(std::span<const std::string_view> directories_to_scan,
                                           bool recursive_scan)
@@ -124,14 +129,7 @@ bool GameFileCache::Update(std::span<const std::string> all_game_paths,
     m_cached_files.erase(it, m_cached_files.end());
   }
 
-  // Now that the previous loop has run, game_paths only contains paths that
-  // aren't in m_cached_files, so we simply add all of them to m_cached_files.
-  for (const std::string& path : game_paths)
-  {
-    if (processing_halted)
-      break;
-
-    auto file = std::make_shared<GameFile>(path);
+  const auto add = [&](std::shared_ptr<GameFile> file) {
     if (file->IsValid())
     {
       if (game_added_to_cache)
@@ -140,7 +138,43 @@ bool GameFileCache::Update(std::span<const std::string> all_game_paths,
       cache_changed = true;
       m_cached_files.push_back(std::move(file));
     }
+  };
+
+  // Now that the previous loop has run, game_paths only contains paths that
+  // aren't in m_cached_files, so we simply add all of them to m_cached_files.
+  std::vector<std::string> virtual_paths;  // RomM fork
+  for (const std::string& path : game_paths)
+  {
+    if (processing_halted)
+      break;
+
+    if (File::IsVirtualPath(path))  // RomM fork
+    {
+      virtual_paths.push_back(path);
+      continue;
+    }
+
+    add(std::make_shared<GameFile>(path));
   }
+
+  // RomM fork: games on a virtual file system are read over the network, where each read waits on
+  // a round trip, so several are read at once. They're added here, on the calling thread.
+  std::deque<std::future<std::shared_ptr<GameFile>>> reading;
+  for (const std::string& path : virtual_paths)
+  {
+    if (processing_halted)
+      break;
+
+    if (reading.size() == VIRTUAL_GAMES_READ_AT_ONCE)
+    {
+      add(reading.front().get());
+      reading.pop_front();
+    }
+    reading.push_back(
+        std::async(std::launch::async, [path] { return std::make_shared<GameFile>(path); }));
+  }
+  for (std::future<std::shared_ptr<GameFile>>& file : reading)
+    add(file.get());
 
   return cache_changed;
 }

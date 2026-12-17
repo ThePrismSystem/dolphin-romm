@@ -3,10 +3,15 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +19,7 @@
 #include "Common/DirectIOFile.h"
 #include "Common/FileUtil.h"
 #include "Common/VirtualFile.h"
+#include "UICommon/GameFileCache.h"
 
 namespace
 {
@@ -166,4 +172,33 @@ TEST_F(VirtualFileTest, FileInfoAnswersFromTheStatFunction)
   EXPECT_FALSE(File::Exists(UNKNOWN_PATH));
   EXPECT_FALSE(File::IsFile(UNKNOWN_PATH));
   EXPECT_EQ(File::GetSize(UNKNOWN_PATH), 0u);
+}
+
+// Games on a virtual file system are read over the network, so the game list reads them in
+// parallel: each open here waits until two have overlapped, or gives up after 2 s.
+TEST(VirtualGameScanTest, GameListReadsVirtualGamesAtTheSameTime)
+{
+  std::mutex mutex;
+  std::condition_variable changed;
+  int in_flight = 0;
+  int most_in_flight = 0;
+  File::RegisterVirtualFileScheme(
+      "vfsscan://",
+      {[&](const std::string&) -> std::shared_ptr<File::VirtualFile> {
+         std::unique_lock lock(mutex);
+         most_in_flight = std::max(most_in_flight, ++in_flight);
+         changed.notify_all();
+         changed.wait_for(lock, std::chrono::seconds(2), [&] { return most_in_flight >= 2; });
+         --in_flight;
+         return nullptr;
+       },
+       [](const std::string&) -> std::optional<u64> { return SOURCE_SIZE; }});
+
+  const std::vector<std::string> paths{"vfsscan://1/a.iso", "vfsscan://2/b.iso",
+                                       "vfsscan://3/c.iso"};
+  UICommon::GameFileCache cache;
+  cache.Update(paths);
+  File::UnregisterVirtualFileScheme("vfsscan://");
+
+  EXPECT_GE(most_in_flight, 2);
 }
