@@ -308,12 +308,16 @@ object RomMManager {
     /** The last listing and game links, so RomM games stay listed while offline. */
     private fun ensureLibraryLoaded() {
         if (libraryLoaded) return
-        synchronized(libraryLoadLock) { loadStoredLibrary() }
+        synchronized(libraryLoadLock) {
+            if (libraryLoaded) return
+            loadStoredLibrary()
+            // Only now: callers that see the flag skip the lock and read the listing directly. Set
+            // earlier, a rescan at startup got an empty listing and dropped every RomM game.
+            libraryLoaded = true
+        }
     }
 
     private fun loadStoredLibrary() {
-        if (libraryLoaded) return
-        libraryLoaded = true
         runCatching {
             val stored = File(rommDirectory(), "catalog.json")
             if (stored.exists()) catalog = RomMCatalog.parse(stored.readText())
