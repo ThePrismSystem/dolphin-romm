@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Builds RomM-On-Demand (Externals/RomM-On-Demand) as libromm.so for Android arm64-v8a
-# and stages it where the Android Gradle build picks it up (Source/Android/romm/sdk).
+# Builds RomM-On-Demand (Externals/RomM-On-Demand) as libromm.so for Android and stages it where
+# the Android Gradle build picks it up (Source/Android/romm/sdk).
+#
+# Usage: build-libromm.sh [arm64-v8a|x86_64]   (default arm64-v8a; x86_64 is for emulator testing)
 #
 # Mirrors the upstream reference script (scripts/build-android-engine.sh) but keeps every
 # build artifact outside the submodule and pins vcpkg to the revision upstream validated.
@@ -13,9 +15,14 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 engine="$repo/Externals/RomM-On-Demand"
-work="$here/build"
+abi="${1:-arm64-v8a}"
+case "$abi" in
+  arm64-v8a) triplet=arm64-android ;;
+  x86_64) triplet=x64-android ;;
+  *) echo "Unsupported ABI: $abi" >&2; exit 1 ;;
+esac
+work="$here/build/$abi"
 sdk="$here/sdk"
-triplet=arm64-android
 api_level=26
 
 if [[ ! -f "$engine/include/romm/romm.h" ]]; then
@@ -68,23 +75,23 @@ cmake -S "$engine" -B "$work/engine" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
   -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
   -DVCPKG_TARGET_TRIPLET="$triplet" -DVCPKG_INSTALLED_DIR="$deps" \
-  -DVCPKG_OVERLAY_PORTS="$overlay" -DANDROID_ABI=arm64-v8a \
+  -DVCPKG_OVERLAY_PORTS="$overlay" -DANDROID_ABI="$abi" \
   -DANDROID_PLATFORM="android-$api_level" -DANDROID_STL=c++_static \
   -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
 cmake --build "$work/engine" --parallel
 
-rm -rf "$sdk"
-mkdir -p "$sdk/include" "$sdk/lib/arm64-v8a" "$sdk/licenses"
+rm -rf "$sdk/lib/$abi" "$sdk/include"
+mkdir -p "$sdk/include" "$sdk/lib/$abi" "$sdk/licenses"
 cp -R "$engine/include/romm" "$sdk/include/"
-cp -L "$work/engine/libromm.so" "$sdk/lib/arm64-v8a/libromm.so"
+cp -L "$work/engine/libromm.so" "$sdk/lib/$abi/libromm.so"
 # Any non-system shared dependency vcpkg produced must ship alongside the engine.
-find "$deps/$triplet/lib" -maxdepth 1 -name '*.so' -exec cp -L '{}' "$sdk/lib/arm64-v8a/" ';'
+find "$deps/$triplet/lib" -maxdepth 1 -name '*.so' -exec cp -L '{}' "$sdk/lib/$abi/" ';'
 for dir in "$deps/$triplet/share/"*; do
   if [[ -f "$dir/copyright" ]]; then cp "$dir/copyright" "$sdk/licenses/$(basename "$dir").txt"; fi
 done
 cp "$engine/LICENSE" "$sdk/licenses/RomM-On-Demand.txt"
 git -C "$engine" rev-parse HEAD > "$sdk/source-commit.txt"
 
-readelf -d "$sdk/lib/arm64-v8a/libromm.so" | grep -E 'SONAME.*\[libromm.so\]' > /dev/null
-readelf --dyn-syms --wide "$sdk/lib/arm64-v8a/libromm.so" | grep romm_android_set_ca_bundle > /dev/null
-echo "libromm staged in $sdk"
+readelf -d "$sdk/lib/$abi/libromm.so" | grep -E 'SONAME.*\[libromm.so\]' > /dev/null
+readelf --dyn-syms --wide "$sdk/lib/$abi/libromm.so" | grep romm_android_set_ca_bundle > /dev/null
+echo "libromm ($abi) staged in $sdk"
