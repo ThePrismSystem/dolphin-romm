@@ -7,6 +7,7 @@ import android.net.TrafficStats
 import android.os.Process
 import android.util.Base64
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,6 +80,9 @@ object RomMManager {
     private val libraryLoadLock = Any()
     @Volatile private var libraryLoaded = false
 
+    /** Completed once app startup has created the engine; a launcher can boot a game before that. */
+    private val engineStarted = CompletableDeferred<Unit>()
+
     val prefs: RomMPrefs by lazy { RomMPrefs(appContext) }
 
     fun onApplicationCreate(context: Context) {
@@ -86,8 +90,12 @@ object RomMManager {
         GameFileCacheManager.isRescanning().observeForever(::trackScan)
         AfterDirectoryInitializationRunner().runWithoutLifecycle {
             scope.launch {
-                ensureLibraryLoaded()
-                initializeEngine()
+                try {
+                    ensureLibraryLoaded()
+                    initializeEngine()
+                } finally {
+                    engineStarted.complete(Unit)
+                }
                 RomMSaveSync.catchUp()
                 if (prefs.hasCredentials && connect() &&
                     CatalogAge.isStale(prefs.lastCatalogSync, System.currentTimeMillis())
@@ -165,14 +173,16 @@ object RomMManager {
         }
     }
 
-    /** Connects (or reconnects) with the stored credentials and refreshes the library listing. */
+    /** Connects with the stored credentials, unless already connected, and loads the library listing. */
     suspend fun connect(): Boolean = withContext(Dispatchers.IO) { connectLocked(synchronize = false) }
 
     /**
-     * [synchronize]: download the library list even if the engine has one from an earlier session.
+     * [synchronize]: download the library list even if the engine has one from an earlier session,
+     * reconnecting if already connected; otherwise an existing connection is kept.
      * [freshSignIn]: credentials the server rejects are forgotten, so the sign-in form returns.
      */
     private suspend fun connectLocked(synchronize: Boolean, freshSignIn: Boolean = false): Boolean = engineLock.withLock {
+        if (connected && !synchronize) return@withLock true
         val credentials = prefs.credentials
         if (credentials == null || !engineReady) {
             _status.value = Status.NotConfigured
@@ -219,7 +229,10 @@ object RomMManager {
     }
 
     /** Connects if needed; used right before booting a RomM game. */
-    suspend fun ensureConnected(): Boolean = connected || connect()
+    suspend fun ensureConnected(): Boolean {
+        engineStarted.await()
+        return connect()
+    }
 
     /** Fetches the latest catalog from the server. */
     suspend fun refreshLibrary(): Boolean = withContext(Dispatchers.IO) {
