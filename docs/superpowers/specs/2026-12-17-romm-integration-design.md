@@ -106,7 +106,7 @@ Dolphin files saves by game ID (e.g. `GALE01`). The RomM entries in Dolphin's ga
 
 ### When
 
-- **Pull** before boot, blocking with a timeout (default 20 s), then boot regardless.
+- **Pull** before boot, with a timeout (default 20 s), then boot regardless. The pull runs before `EmulationFragment` calls `SetIsBooting`, not on the emulation thread: once Dolphin is booting, a destroyed surface (Home, screen off, rotation) makes the main thread wait for boot to finish, so a pull inside that window freezes the UI. While the pull runs the core is uninitialized, so `saveTemporaryState` is skipped and a recreated fragment only restores a temporary state that actually exists.
 - **Push** after emulation ends.
 - **Catch-up**: a game is marked dirty at launch and cleared after a successful push. On app start, dirty games are pushed (covers Cocoon force-quitting Dolphin, crashes and offline sessions).
 

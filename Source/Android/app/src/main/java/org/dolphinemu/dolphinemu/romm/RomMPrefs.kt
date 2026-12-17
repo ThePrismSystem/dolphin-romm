@@ -45,6 +45,9 @@ class RomMPrefs(context: Context) {
             }.apply()
         }
 
+    /** Whether a sign-in is stored; cheap enough for the main thread (nothing is decrypted). */
+    val hasCredentials: Boolean get() = prefs.contains(KEY_PASSWORD)
+
     /** The server and username last entered, kept even after signing out, to prefill the form. */
     val lastServer: String get() = prefs.getString(KEY_SERVER, null) ?: ""
     val lastUsername: String get() = prefs.getString(KEY_USERNAME, null) ?: ""

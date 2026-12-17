@@ -220,3 +220,41 @@ object SaveSets {
         return total
     }
 }
+
+/**
+ * Tracks, per game, the RomM download that must finish before Dolphin boots it. A finished download
+ * lets exactly one boot through, provided it finished less than [freshForMs] ago.
+ */
+class BootHolds(private val now: () -> Long, private val freshForMs: Long) {
+    enum class Hold { START, WAIT, PROCEED }
+
+    private class Entry(var resume: () -> Unit, var finishedAt: Long? = null)
+
+    private val entries = HashMap<String, Entry>()
+
+    /** [resume] replaces any earlier one for [key] and is handed back by [finished]. */
+    @Synchronized
+    fun hold(key: String, resume: () -> Unit): Hold {
+        val entry = entries[key]
+        val finishedAt = entry?.finishedAt
+        return when {
+            entry == null -> start(key, resume)
+            finishedAt == null -> Hold.WAIT.also { entry.resume = resume }
+            now() - finishedAt < freshForMs -> Hold.PROCEED.also { entries.remove(key) }
+            else -> start(key, resume)
+        }
+    }
+
+    /** Marks the download for [key] finished; returns the resume to run, if a boot is waiting. */
+    @Synchronized
+    fun finished(key: String): (() -> Unit)? {
+        val entry = entries[key] ?: return null
+        entry.finishedAt = now()
+        return entry.resume
+    }
+
+    private fun start(key: String, resume: () -> Unit): Hold {
+        entries[key] = Entry(resume)
+        return Hold.START
+    }
+}

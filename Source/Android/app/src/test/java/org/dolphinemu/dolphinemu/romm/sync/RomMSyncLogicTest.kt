@@ -197,3 +197,46 @@ class SaveSetsTest {
         assertFalse(File(user, "Config/Dolphin.ini").exists())
     }
 }
+
+class BootHoldsTest {
+    private var now = 0L
+    private val holds = BootHolds(now = { now }, freshForMs = 60_000)
+
+    @Test
+    fun firstBootOfAGameStartsTheDownload() {
+        assertEquals(BootHolds.Hold.START, holds.hold("romm://1/a.iso") {})
+    }
+
+    @Test
+    fun bootWaitsWhileTheDownloadRunsAndOnlyTheLatestResumeIsReturned() {
+        val resumed = mutableListOf<String>()
+        holds.hold("game") { resumed += "first" }
+        assertEquals(BootHolds.Hold.WAIT, holds.hold("game") { resumed += "second" })
+        holds.finished("game")?.invoke()
+        assertEquals(listOf("second"), resumed)
+    }
+
+    @Test
+    fun bootProceedsOnceAfterAFreshDownloadThenTheNextBootDownloadsAgain() {
+        holds.hold("game") {}
+        holds.finished("game")
+        now += 59_000
+        assertEquals(BootHolds.Hold.PROCEED, holds.hold("game") {})
+        assertEquals(BootHolds.Hold.START, holds.hold("game") {})
+    }
+
+    @Test
+    fun aStaleDownloadIsRepeated() {
+        holds.hold("game") {}
+        holds.finished("game")
+        now += 61_000
+        assertEquals(BootHolds.Hold.START, holds.hold("game") {})
+    }
+
+    @Test
+    fun gamesAreHeldIndependently() {
+        holds.hold("a") {}
+        assertEquals(BootHolds.Hold.START, holds.hold("b") {})
+        assertNull(holds.finished("c"))
+    }
+}

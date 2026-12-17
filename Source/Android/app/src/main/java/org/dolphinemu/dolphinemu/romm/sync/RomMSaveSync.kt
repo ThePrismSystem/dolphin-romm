@@ -5,9 +5,10 @@ package org.dolphinemu.dolphinemu.romm.sync
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -43,9 +44,11 @@ private data class SyncStateFile(
 object RomMSaveSync {
     private const val PULL_TIMEOUT_MS = 20_000L
     private const val STATE_SLOTS = 10
+    private const val HOLD_FRESH_MS = 60_000L
 
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
+    private val holds = BootHolds(System::currentTimeMillis, HOLD_FRESH_MS)
 
     /**
      * Writes from a pull are applied through this gate. Once the game boots (or the pull times
@@ -66,10 +69,30 @@ object RomMSaveSync {
         }
     }
 
-    /** Runs on the emulation thread right before the game boots; blocks for at most 20 s. */
+    /**
+     * Called on the main thread right before Dolphin starts booting [paths]. The game's RomM saves
+     * are downloaded first, outside Dolphin's boot window: while Dolphin is booting, a destroyed
+     * surface blocks the main thread until boot ends. Returns false when boot can go ahead now;
+     * otherwise [resume] runs on the main thread once the saves are in place, or after 20 s.
+     */
     @JvmStatic
-    fun beforeBoot(paths: Array<String>?) {
-        val path = paths?.firstOrNull() ?: return
+    fun holdBoot(paths: Array<String>?, resume: () -> Unit): Boolean {
+        val path = paths?.firstOrNull() ?: return false
+        if (!RomMManager.prefs.hasCredentials) return false
+        return when (holds.hold(path, resume)) {
+            BootHolds.Hold.PROCEED -> false
+            BootHolds.Hold.WAIT -> true
+            BootHolds.Hold.START -> {
+                RomMManager.scope.launch {
+                    pullBeforeBoot(path)
+                    holds.finished(path)?.let { withContext(Dispatchers.Main) { it() } }
+                }
+                true
+            }
+        }
+    }
+
+    private suspend fun pullBeforeBoot(path: String) {
         val gate = BootGate()
         val work = RomMManager.scope.async {
             if (RomMPaths.isRomMPath(path) && !RomMManager.ensureConnected()) {
@@ -79,7 +102,7 @@ object RomMSaveSync {
             markPending(target)
             runCatching { pull(target, gate) }.onFailure { report("Download", it) }
         }
-        val finished = runBlocking { withTimeoutOrNull(PULL_TIMEOUT_MS) { work.await() } } != null
+        val finished = withTimeoutOrNull(PULL_TIMEOUT_MS) { work.await() } != null
         gate.close()
         if (!finished) Log.warning("[RomM] Save download timed out; booting with the device's saves")
     }
