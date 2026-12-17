@@ -28,6 +28,7 @@ import java.util.ArrayList
 class GameAdapter : RecyclerView.Adapter<GameViewHolder>(),
     View.OnClickListener, OnLongClickListener {
     private var mGameFiles: List<GameFile> = ArrayList()
+    val gameFiles: List<GameFile> get() = mGameFiles // Letter bar (fork)
 
     /**
      * Called by the LayoutManager when it is necessary to create a new view.
