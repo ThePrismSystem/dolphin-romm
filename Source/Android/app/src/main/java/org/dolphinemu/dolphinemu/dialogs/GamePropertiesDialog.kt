@@ -72,6 +72,15 @@ class GamePropertiesDialog : DialogFragment() {
             }
         }
 
+        if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.canPick(path, gameId)) { // RomM
+            itemsBuilder.add(R.string.romm_saves_menu) { _, _ ->
+                val activity = requireActivity()
+                org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.openPicker(path) {
+                    activity.takeUnless { it.isFinishing || it.isDestroyed }?.supportFragmentManager
+                }
+            }
+        }
+
         itemsBuilder.add(R.string.properties_edit_game_settings) { _, _ ->
             SettingsActivity.launch(requireContext(), MenuTag.SETTINGS, gameId, revision, isWii)
         }

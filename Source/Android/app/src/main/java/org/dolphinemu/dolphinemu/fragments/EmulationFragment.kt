@@ -217,7 +217,7 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
         if (NativeLibrary.IsUninitialized()) {
             // RomM: get this game's RomM saves before Dolphin starts booting
             val rommPaths = if (launchSystemMenu || NetplayManager.activeSession?.isLaunching == true) null else gamePaths
-            if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.holdBoot(rommPaths) {
+            if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.holdBoot(rommPaths, { activity?.takeIf { isAdded }?.supportFragmentManager }) {
                     if (isAdded) {
                         if (NativeLibrary.HasSurface()) runWithValidSurface() else runWhenSurfaceIsValid = true
                     }

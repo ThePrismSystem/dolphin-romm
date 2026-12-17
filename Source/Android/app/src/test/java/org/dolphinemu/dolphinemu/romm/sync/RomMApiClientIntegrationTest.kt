@@ -67,12 +67,14 @@ class RomMApiClientIntegrationTest {
         )
         val localHash = RomMHash.zipContents(entries)
 
-        val uploaded = api.uploadSave(romId, "Integration.saves.zip", SaveArchive.write(entries))
+        val archive = SaveArchive.write(entries)
+        val uploaded = api.uploadSave(romId, "Integration.saves.zip", archive)
         assertEquals(localHash, uploaded.contentHash)
 
         val newest = RemoteSelection.newestSave(api.listSaves(romId))
         assertEquals(uploaded.id, newest?.id)
         assertEquals(localHash, newest?.contentHash)
+        assertEquals(archive.size.toLong(), newest?.sizeBytes)
 
         val downloaded = SaveArchive.read(api.downloadSave(newest!!.id))
         assertEquals(localHash, RomMHash.zipContents(downloaded))
