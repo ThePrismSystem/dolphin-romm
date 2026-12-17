@@ -1,0 +1,35 @@
+# Checks once a day for a new Dolphin release and opens a pull request that merges it into master
+# (see .github/scripts/upstream-sync.sh). It can also be run by hand from the Actions tab. On pull
+# requests that change it, it only reports what it would do.
+name: Dolphin releases
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/dolphin-releases.yml
+      - .github/scripts/upstream-sync.sh
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # to start the Android build on the new branch
+
+concurrency:
+  group: dolphin-releases
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Open a pull request for a new Dolphin release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' }}
+        run: .github/scripts/upstream-sync.sh
