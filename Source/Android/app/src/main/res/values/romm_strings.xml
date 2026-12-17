@@ -2,6 +2,25 @@
 <!-- RomM integration strings. Kept apart from strings.xml so upstream merges never touch them. -->
 <resources>
     <string name="romm_menu">RomM</string>
+    <string name="romm_saves_menu">RomM saves</string>
+    <string name="romm_saves_intro">RomM has saves for this game that this device doesn\'t. Choose what to use.</string>
+    <string name="romm_saves_intro_anytime">Choose RomM saves to put on this device.</string>
+    <string name="romm_saves_in_game">In-game save</string>
+    <string name="romm_saves_keep">Keep this device\'s save</string>
+    <string name="romm_saves_no_save">No save</string>
+    <string name="romm_saves_on_device">%1$s (on this device)</string>
+    <string name="romm_saves_states">Save states</string>
+    <string name="romm_saves_slot">Slot %1$d · %2$s</string>
+    <string name="romm_saves_state_note">States made by another Dolphin version may not load.</string>
+    <string name="romm_saves_unknown_date">Unknown date</string>
+    <string name="romm_saves_use">Use selected</string>
+    <string name="romm_saves_start_without">Start without</string>
+    <string name="romm_saves_replace_title">Replace this device\'s saves?</string>
+    <string name="romm_saves_replace_message">Copies RomM doesn\'t have are uploaded first, so you can switch back later.</string>
+    <string name="romm_saves_replace">Replace</string>
+    <string name="romm_saves_checking">Checking RomM for saves…</string>
+    <string name="romm_saves_nothing">RomM has no saves for this game</string>
+    <string name="romm_saves_applied">RomM saves applied</string>
     <string name="romm_streaming_stats">Show RomM Streaming Stats</string>
     <string name="romm_streaming_stats_description">Shows, for a game streamed from RomM, how much of it is in memory, the download speed, and when the game waits on the network.</string>
     <string name="romm_title">RomM</string>
