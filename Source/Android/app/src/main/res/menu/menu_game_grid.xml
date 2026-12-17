@@ -26,6 +26,12 @@
         android:title="@string/grid_menu_open_file"
         app:showAsAction="ifRoom"/>
 
+    <!-- RomM -->
+    <item
+        android:id="@+id/menu_romm"
+        android:title="@string/romm_menu"
+        app:showAsAction="never"/>
+
     <item
         android:id="@+id/menu_install_wad"
         android:title="@string/grid_menu_install_wad"

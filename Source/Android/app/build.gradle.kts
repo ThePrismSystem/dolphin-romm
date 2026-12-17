@@ -36,8 +36,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.dolphinemu.dolphinemu"
-        minSdk = 24
+        // RomM: own application id so it installs beside official Dolphin, and API 26 to match
+        // libromm.so.
+        applicationId = "io.github.theprismsystem.dolphinromm"
+        minSdk = 26
         targetSdk = 37
 
         versionCode = getBuildVersionCode()
@@ -69,7 +71,7 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
 
-            resValue("string", "app_name_suffixed", "Dolphin Emulator")
+            resValue("string", "app_name_suffixed", "Dolphin RomM")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -81,7 +83,7 @@ android {
         // Signed by debug key disallowing distribution on Play Store.
         // Attaches "debug" suffix to version and package name, allowing installation alongside the release build.
         debug {
-            resValue("string", "app_name_suffixed", "Dolphin Debug")
+            resValue("string", "app_name_suffixed", "Dolphin RomM Debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isJniDebuggable = true
@@ -100,7 +102,8 @@ android {
         ndk {
             // We only officially support arm64-v8a and x86_64.
             // If you want to try building other ABIs anyway, you need -DENABLE_GENERIC=ON.
-            abiFilters += listOf("arm64-v8a", "x86_64") //, "armeabi-v7a", "x86"
+            // RomM: arm64-v8a only, the only Android ABI RomM-On-Demand supports.
+            abiFilters += listOf("arm64-v8a") //, "x86_64", "armeabi-v7a", "x86"
         }
 
         externalNativeBuild {
@@ -121,9 +124,18 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true
     }
+
+    // RomM: ship libromm.so built by Source/Android/romm/build-libromm.sh.
+    sourceSets {
+        getByName("main") {
+            jniLibs.directories.add("../romm/sdk/lib")
+        }
+    }
 }
 
 dependencies {
+    testImplementation(libs.junit4) // RomM
+
     baselineProfile(project(":benchmark"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 

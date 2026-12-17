@@ -246,7 +246,8 @@ object GameFileCacheManager {
     }
 
     private fun updateGameFileArray() {
-        val gameFilesTemp = gameFileCache!!.getAllGames()
+        val gameFilesTemp = org.dolphinemu.dolphinemu.romm.RomMManager
+            .onGamesScanned(gameFileCache!!.getAllGames()) // RomM: hide RomM copies of local games
         val titleDatabase = titleDatabase.get()
         Arrays.sort(gameFilesTemp) { lhs, rhs ->
             lhs.getTitle(titleDatabase).compareTo(rhs.getTitle(titleDatabase), ignoreCase = true)

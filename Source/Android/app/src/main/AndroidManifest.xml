@@ -45,6 +45,7 @@
         android:supportsRtl="true"
         android:isGame="true"
         android:banner="@drawable/banner_tv"
+        android:networkSecurityConfig="@xml/romm_network_security_config"
         android:hasFragileUserData="true">
         <meta-data
             android:name="android.max_aspect"
@@ -141,6 +142,12 @@
 
         <activity
             android:name=".features.netplay.ui.NetplayActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Dolphin.Main" />
+
+        <!-- RomM -->
+        <activity
+            android:name=".romm.RomMSettingsActivity"
             android:exported="false"
             android:theme="@style/Theme.Dolphin.Main" />
 

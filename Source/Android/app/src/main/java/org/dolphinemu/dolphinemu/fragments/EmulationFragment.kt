@@ -191,7 +191,8 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
     private fun run(isActivityRecreated: Boolean) {
         if (isActivityRecreated) {
             if (NativeLibrary.IsUninitialized()) {
-                loadPreviousTemporaryState = true
+                // RomM: a boot held for RomM saves can be recreated (rotation) before any state exists
+                loadPreviousTemporaryState = File(temporaryStateFilePath).exists()
             } else {
                 loadPreviousTemporaryState = false
                 deleteFile(temporaryStateFilePath)
@@ -214,6 +215,14 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
     private fun runWithValidSurface() {
         runWhenSurfaceIsValid = false
         if (NativeLibrary.IsUninitialized()) {
+            // RomM: get this game's RomM saves before Dolphin starts booting
+            val rommPaths = if (launchSystemMenu || NetplayManager.activeSession?.isLaunching == true) null else gamePaths
+            if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.holdBoot(rommPaths) {
+                    if (isAdded) {
+                        if (NativeLibrary.HasSurface()) runWithValidSurface() else runWhenSurfaceIsValid = true
+                    }
+                }
+            ) return
             NativeLibrary.SetIsBooting()
             val emulationThread = Thread({
                 // Don't load temporary saves when launching Netplay, this path can trigger
@@ -254,6 +263,7 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
                         "Cannot start emulation without any game paths"
                     }
                     NativeLibrary.Run(paths, riivolution)
+                    org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.afterExit(paths) // RomM
                 }
                 EmulationActivity.stopIgnoringLaunchRequests()
             }, "NativeEmulation")
@@ -266,7 +276,11 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
         }
     }
 
-    fun saveTemporaryState() = NativeLibrary.SaveStateAs(temporaryStateFilePath)
+    fun saveTemporaryState() {
+        // RomM: boot can be held while RomM saves download; saving a state needs a booted core
+        if (NativeLibrary.IsUninitialized()) return
+        NativeLibrary.SaveStateAs(temporaryStateFilePath)
+    }
 
     private val temporaryStateFilePath: String
         get() = "${requireContext().filesDir}${File.separator}temp.sav"

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RomM integration strings. Kept apart from strings.xml so upstream merges never touch them. -->
+<resources>
+    <string name="romm_menu">RomM</string>
+    <string name="romm_title">RomM</string>
+    <string name="romm_back">Back</string>
+
+    <string name="romm_status_not_configured">Not signed in</string>
+    <string name="romm_step_signing_in">Signing in…</string>
+    <string name="romm_step_signed_in">Signed in as %1$s</string>
+    <string name="romm_step_downloading">Downloading library list…</string>
+    <string name="romm_step_downloaded">%1$s received</string>
+    <string name="romm_step_found">Found %1$d GameCube and Wii games</string>
+    <string name="romm_step_reading">Reading game details %1$d / %2$d</string>
+    <string name="romm_step_ready">Library ready</string>
+    <string name="romm_scan_progress">Reading RomM games %1$d / %2$d</string>
+    <string name="romm_status_connected">Connected · %1$d games</string>
+    <string name="romm_status_failed">Can\'t connect: %1$s</string>
+
+    <string name="romm_server">Server address</string>
+    <string name="romm_server_hint">romm.example.com</string>
+    <string name="romm_username">Username</string>
+    <string name="romm_password">Password</string>
+    <string name="romm_sign_in">Sign in</string>
+    <string name="romm_sign_out">Sign out</string>
+    <string name="romm_refresh">Refresh library</string>
+    <string name="romm_checking_server">Checking server…</string>
+    <string name="romm_server_unreachable">The server didn\'t answer as a RomM server. Check the address.</string>
+    <string name="romm_server_certificate">The server\'s certificate isn\'t trusted. Install its CA certificate on this device, or check the address.</string>
+    <string name="romm_http_title">Use unencrypted HTTP?</string>
+    <string name="romm_http_message">This server only answers over plain HTTP. Your password and games will travel unencrypted. Only allow this on a network you trust.</string>
+    <string name="romm_http_allow">Allow HTTP</string>
+    <string name="romm_cancel">Cancel</string>
+
+    <string name="romm_sync_heading">Save sync</string>
+    <string name="romm_sync_saves">Sync in-game saves</string>
+    <string name="romm_sync_saves_description">Memory card (GameCube) and Wii saves of every game that is also in your RomM library, however it was launched.</string>
+    <string name="romm_sync_states">Sync save states</string>
+    <string name="romm_sync_states_description">States only load in the Dolphin version that made them.</string>
+    <string name="romm_sync_pending">Saves waiting to upload: %1$d</string>
+    <string name="romm_sync_now">Upload now</string>
+    <string name="romm_sync_last">Last sync: %1$s</string>
+
+    <string name="romm_cache_heading">Streaming cache</string>
+    <string name="romm_cache_description">RAM kept for streamed game data. Applies the next time RomM connects.</string>
+    <string name="romm_cache_size">%1$d MB</string>
+
+    <string name="romm_stream_unavailable">RomM is unreachable. This game can\'t stream right now.</string>
+    <string name="romm_save_conflict">RomM has a different save for this game. Playing the device\'s save; RomM keeps its copy in the save history.</string>
+    <string name="romm_save_conflict_kept_both">Saves changed both here and on RomM. Uploaded this device\'s save; the other one is still in RomM\'s save history.</string>
+    <string name="romm_sync_failed">Couldn\'t sync saves with RomM. They\'ll upload next time.</string>
+</resources>

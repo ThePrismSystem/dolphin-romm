@@ -27,6 +27,8 @@ class DolphinApplication : Application() {
         if (DirectoryInitialization.shouldStart(applicationContext)) {
             DirectoryInitialization.start(applicationContext)
         }
+
+        org.dolphinemu.dolphinemu.romm.RomMManager.onApplicationCreate(this) // RomM
     }
 
     companion object {

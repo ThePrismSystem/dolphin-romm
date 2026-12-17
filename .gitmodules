@@ -126,3 +126,6 @@
 	path = Externals/wil
 	url = https://github.com/microsoft/wil.git
 	shallow = true
+[submodule "Externals/RomM-On-Demand"]
+	path = Externals/RomM-On-Demand
+	url = https://github.com/ThePrismSystem/RomM-On-Demand.git

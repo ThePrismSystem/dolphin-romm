@@ -79,6 +79,14 @@ bool DirectIOFile::Open(const std::string& path, AccessMode access_mode, OpenMod
   if (access_mode == AccessMode::Read && open_mode == OpenMode::Truncate)
     return false;
 
+  // RomM: virtual files are read-only.
+  if (IsVirtualPath(path))
+  {
+    if (access_mode == AccessMode::Read)
+      m_virtual = OpenVirtualFile(path);
+    return IsOpen();
+  }
+
 #if defined(_WIN32)
   DWORD desired_access = GENERIC_READ | GENERIC_WRITE;
   if (access_mode == AccessMode::Read)
@@ -168,6 +176,12 @@ bool DirectIOFile::Close()
 
   m_current_offset = 0;
 
+  if (m_virtual)  // RomM
+  {
+    m_virtual.reset();
+    return true;
+  }
+
 #if defined(_WIN32)
   return CloseHandle(std::exchange(m_handle, INVALID_HANDLE_VALUE)) != 0;
 #else
@@ -177,6 +191,9 @@ bool DirectIOFile::Close()
 
 bool DirectIOFile::IsOpen() const
 {
+  if (m_virtual)  // RomM
+    return true;
+
 #if defined(_WIN32)
   return m_handle != INVALID_HANDLE_VALUE;
 #else
@@ -216,6 +233,9 @@ static bool OverlappedTransfer(HANDLE handle, u64 offset, auto* data_ptr, u64 si
 
 bool DirectIOFile::OffsetRead(u64 offset, u8* out_ptr, u64 size)
 {
+  if (m_virtual)  // RomM
+    return m_virtual->ReadAt(offset, out_ptr, size);
+
 #if defined(_WIN32)
   return OverlappedTransfer<ReadFile>(m_handle, offset, out_ptr, size);
 #else
@@ -225,6 +245,9 @@ bool DirectIOFile::OffsetRead(u64 offset, u8* out_ptr, u64 size)
 
 bool DirectIOFile::OffsetWrite(u64 offset, const u8* in_ptr, u64 size)
 {
+  if (m_virtual)  // RomM
+    return false;
+
 #if defined(_WIN32)
   return OverlappedTransfer<WriteFile>(m_handle, offset, in_ptr, size);
 #else
@@ -234,6 +257,9 @@ bool DirectIOFile::OffsetWrite(u64 offset, const u8* in_ptr, u64 size)
 
 u64 DirectIOFile::GetSize() const
 {
+  if (m_virtual)  // RomM
+    return m_virtual->GetSize();
+
 #if defined(_WIN32)
   LARGE_INTEGER result{};
   if (GetFileSizeEx(m_handle, &result) != 0)
@@ -275,6 +301,9 @@ bool DirectIOFile::Seek(s64 offset, SeekOrigin origin)
 
 bool DirectIOFile::Flush()
 {
+  if (m_virtual)  // RomM
+    return true;
+
 #if defined(_WIN32)
   return FlushFileBuffers(m_handle) != 0;
 #else
@@ -290,6 +319,7 @@ void DirectIOFile::Swap(DirectIOFile& other)
   std::swap(m_fd, other.m_fd);
 #endif
   std::swap(m_current_offset, other.m_current_offset);
+  std::swap(m_virtual, other.m_virtual);  // RomM
 }
 
 DirectIOFile DirectIOFile::Duplicate() const
@@ -298,6 +328,13 @@ DirectIOFile DirectIOFile::Duplicate() const
 
   if (!IsOpen())
     return result;
+
+  if (m_virtual)  // RomM
+  {
+    result.m_virtual = m_virtual;
+    result.m_current_offset = m_current_offset;
+    return result;
+  }
 
 #if defined(_WIN32)
   const auto current_process = GetCurrentProcess();
