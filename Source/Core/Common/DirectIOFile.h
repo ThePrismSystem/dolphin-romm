@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <memory>
 #include <span>
 #include <string>
 
 #include "Common/CommonTypes.h"
 #include "Common/IOFile.h"
+#include "Common/VirtualFile.h"  // RomM
 
 namespace File
 {
@@ -133,6 +135,9 @@ private:
 #endif
 
   u64 m_current_offset{};
+
+  // RomM: set instead of a handle when the path belongs to a registered VirtualFileScheme.
+  std::shared_ptr<VirtualFile> m_virtual;
 };
 
 // These take an open file handle to avoid failures from other processes trying to open our files.

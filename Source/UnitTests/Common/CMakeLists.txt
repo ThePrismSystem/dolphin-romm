@@ -22,6 +22,11 @@ add_dolphin_test(SettingsHandlerTest SettingsHandlerTest.cpp)
 add_dolphin_test(SPSCQueueTest SPSCQueueTest.cpp)
 add_dolphin_test(StringUtilTest StringUtilTest.cpp)
 add_dolphin_test(SwapTest SwapTest.cpp)
+add_dolphin_test(VirtualFileTest VirtualFileTest.cpp)
+
+if(ROMM_HOST_PREFIX)  # RomM: end-to-end streaming test against a live RomM server
+  include(${PROJECT_SOURCE_DIR}/Source/Android/romm/host-test/RomMHostTest.cmake)
+endif()
 add_dolphin_test(WorkQueueThreadTest WorkQueueThreadTest.cpp)
 
 if (_M_X86_64)

@@ -165,6 +165,8 @@ add_library(common
   VariantUtil.h
   Version.cpp
   Version.h
+  VirtualFile.cpp
+  VirtualFile.h
   WaitableFlag.h
   WindowSystemInfo.h
   WorkQueueThread.h

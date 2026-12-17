@@ -27,6 +27,7 @@
 #include "Common/IOFile.h"
 #include "Common/Logging/Log.h"
 #include "Common/StringUtil.h"
+#include "Common/VirtualFile.h"  // RomM
 
 #ifdef _WIN32
 #include <windows.h>
@@ -86,6 +87,16 @@ FileInfo::FileInfo(const std::string& path) : FileInfo(path.c_str())
 
 FileInfo::FileInfo(const char* path)
 {
+  // RomM: virtual files report the size their scheme knows, without being opened.
+  if (IsVirtualPath(path))
+  {
+    const std::optional<u64> size = StatVirtualFile(path);
+    m_status.type(size ? fs::file_type::regular : fs::file_type::not_found);
+    m_size = size.value_or(0);
+    m_exists = size.has_value();
+    return;
+  }
+
 #ifdef ANDROID
   if (IsPathAndroidContent(path))
   {
