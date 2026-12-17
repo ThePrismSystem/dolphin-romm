@@ -87,7 +87,13 @@ JNIEXPORT jobject JNICALL Java_org_dolphinemu_dolphinemu_model_GameFileCache_add
 JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_model_GameFileCache_update(
     JNIEnv* env, jobject obj, jobjectArray game_paths)
 {
-  return GetPointer(env, obj)->Update(JStringArrayToVector(env, game_paths));
+  // RomM fork: tell the app about each game as it's added, so the game list can show it already.
+  const jmethodID on_game_added = env->GetMethodID(env->GetObjectClass(obj), "onGameAdded", "()V");
+  return GetPointer(env, obj)->Update(
+      JStringArrayToVector(env, game_paths),
+      [env, obj, on_game_added](const std::shared_ptr<const UICommon::GameFile>&) {
+        env->CallVoidMethod(obj, on_game_added);
+      });
 }
 
 JNIEXPORT jboolean JNICALL
