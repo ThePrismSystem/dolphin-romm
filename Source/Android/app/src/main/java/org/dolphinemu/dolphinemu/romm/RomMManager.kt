@@ -281,8 +281,16 @@ object RomMManager {
         pushKnownSizes()
     }
 
+    /**
+     * Tuned for the game list reading a little of many games at once as well as for play: small
+     * blocks so a header read doesn't download a whole mebibyte, one request slot per game the list
+     * reads at a time (GameFileCache's VIRTUAL_GAMES_READ_AT_ONCE), read-ahead kept at 64 MiB, and
+     * the whole-game download starting only once a game has been open a while, as when playing.
+     */
     private fun applyEngineSettings() {
-        val settings = """{"cache":{"max_size_mib":${prefs.cacheSizeMib}}}"""
+        val settings = """{"cache":{"max_size_mib":${prefs.cacheSizeMib},"block_size_mib":0.25,""" +
+            """"foreground_slots":8,"background_workers":4,"read_ahead":{"maximum_blocks":256},""" +
+            """"progressive":{"minimum_open_seconds":5.0,"minimum_read_calls":64}}}"""
         val result = RomMNative.setSettings(settings)
         if (result != RomMNative.OK) Log.warning("[RomM] Settings rejected: ${RomMNative.resultString(result)}")
     }
