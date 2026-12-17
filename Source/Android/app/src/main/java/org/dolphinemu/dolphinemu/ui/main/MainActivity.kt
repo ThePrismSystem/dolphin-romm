@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         org.dolphinemu.dolphinemu.romm.RomMScanBar.attach(binding.rommScanBar, binding.pagerPlatforms) // RomM
+        LetterBar.attach(binding.letterBar, binding.pagerPlatforms, supportFragmentManager) // Letter bar (fork)
 
         setInsets()
         ThemeHelper.enableStatusBarScrollTint(this, binding.appbarMain)
@@ -116,6 +117,7 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_game_grid, menu)
+        GameSearch.attach(menu.findItem(R.id.menu_search)) { showGames() } // Search (fork)
         this.menu = menu
         return true
     }

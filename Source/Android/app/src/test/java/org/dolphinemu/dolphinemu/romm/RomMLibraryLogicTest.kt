@@ -357,3 +357,31 @@ class RomMCoverPathsTest {
         assertEquals(setOf("2-old.img"), RomMCoverPaths.stale(setOf(current, "2-old.img"), covers))
     }
 }
+
+class LoadWhenReadyTest {
+    private var ready = false
+    private var loads = 0
+    private val library = LoadWhenReady({ ready }) { loads++ }
+
+    @Test
+    fun loadsNothingBeforeItIsReady() {
+        library.ensure()
+        assertEquals(0, loads)
+    }
+
+    @Test
+    fun aCallBeforeItIsReadyDoesNotCountAsLoaded() {
+        library.ensure()
+        ready = true
+        library.ensure()
+        assertEquals(1, loads)
+    }
+
+    @Test
+    fun loadsOnlyOnce() {
+        ready = true
+        library.ensure()
+        library.ensure()
+        assertEquals(1, loads)
+    }
+}

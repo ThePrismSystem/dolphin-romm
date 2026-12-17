@@ -220,7 +220,9 @@ object GameFileCacheManager {
 
         withContext(Dispatchers.IO) {
             val gamePaths = GameFileCache.getAllGamePaths()
-            val changed = gameFileCache!!.update(gamePaths)
+            val changed = org.dolphinemu.dolphinemu.romm.ScanGridRefresh.during( // RomM
+                gameFileCache!!, ::updateGameFileArray
+            ) { gameFileCache!!.update(gamePaths) }
             if (changed) {
                 updateGameFileArray()
             }
