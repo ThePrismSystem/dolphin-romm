@@ -6,6 +6,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 
 /** Paths of the form `romm://<file id>/<file name>`, which the native RomM glue streams. */
@@ -176,7 +182,7 @@ class ScanCounter(private val toRead: Map<Long, PlatformTab?>) {
 
 /** A RomM platform: its slug, such as "ngc", and the folder its games are stored under, such as "gc". */
 @Serializable
-data class RemotePlatform(val slug: String, @SerialName("fs_slug") val fsSlug: String)
+data class RemotePlatform(val slug: String, @SerialName("fs_slug") val fsSlug: String, val id: Long = 0)
 
 object RomMPlatforms {
     private val TABS = mapOf("ngc" to PlatformTab.GAMECUBE, "wii" to PlatformTab.WII)
@@ -184,6 +190,10 @@ object RomMPlatforms {
     /** The game-grid tab for each library folder; the catalog names games' platforms by folder. */
     fun tabsByFolder(platforms: List<RemotePlatform>): Map<String, PlatformTab> =
         platforms.mapNotNull { platform -> TABS[platform.slug]?.let { platform.fsSlug to it } }.toMap()
+
+    /** The ids of the platforms the game grid shows, for filtering RomM's ROM list. */
+    fun libraryPlatformIds(platforms: List<RemotePlatform>): List<Long> =
+        platforms.filter { it.slug in TABS }.map { it.id }
 }
 
 /** The lines of the progress list on the RomM screen: sign-in, library list, game details. */
@@ -225,4 +235,40 @@ object CatalogAge {
 
     fun isStale(lastSyncMs: Long, nowMs: Long): Boolean =
         lastSyncMs <= 0 || nowMs < lastSyncMs || nowMs - lastSyncMs >= MAX_AGE_MS
+}
+
+/** RomM's cover images: where the server keeps them and what they're called on the device. */
+object RomMCoverPaths {
+    private val json = Json { ignoreUnknownKeys = true }
+    private const val NOT_IN_URLS = "\"<>\\^`{|}#"
+
+    /** The covers listed on one page of RomM's ROM list, by ROM id, and the list's size. */
+    data class CoverPage(val covers: Map<Long, String>, val items: Int, val total: Int)
+
+    /** Percent-encodes a server path as RomM gives it (with a raw space in `?ts=`) for a request. */
+    fun encode(path: String): String = buildString {
+        for (byte in path.toByteArray(Charsets.UTF_8)) {
+            val c = byte.toInt() and 0xff
+            if (c in 0x21..0x7e && c.toChar() !in NOT_IN_URLS) append(c.toChar())
+            else append('%').append("%02X".format(c))
+        }
+    }
+
+    /** The cover's file on the device; a new cover (its path changes with its timestamp) gets a new one. */
+    fun fileName(romId: Long, coverPath: String): String = "$romId-${Integer.toHexString(coverPath.hashCode())}.img"
+
+    fun coversOnPage(page: String): CoverPage {
+        val root = json.parseToJsonElement(page).jsonObject
+        val items = root.getValue("items").jsonArray
+        val covers = items.mapNotNull { item ->
+            val rom = item.jsonObject
+            val path = rom["path_cover_large"]?.jsonPrimitive?.contentOrNull
+            if (path.isNullOrEmpty()) null else rom.getValue("id").jsonPrimitive.long to path
+        }.toMap()
+        return CoverPage(covers, items.size, root.getValue("total").jsonPrimitive.int)
+    }
+
+    /** Downloaded cover files that no listed cover uses any more. */
+    fun stale(existing: Set<String>, covers: Map<Long, String>): Set<String> =
+        existing - covers.map { (romId, path) -> fileName(romId, path) }.toSet()
 }
