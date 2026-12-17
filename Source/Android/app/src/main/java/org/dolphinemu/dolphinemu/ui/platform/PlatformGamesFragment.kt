@@ -75,7 +75,10 @@ class PlatformGamesFragment : Fragment(), PlatformGamesView {
         if (binding.gridGames.adapter != null) {
             val platformTab = requireArguments().getSerializable(ARG_PLATFORM_TAB) as PlatformTab
             (binding.gridGames.adapter as GameAdapter?)!!.swapDataSet(
-                GameFileCacheManager.getGameFilesForPlatformTab(platformTab)
+                // Search (fork)
+                org.dolphinemu.dolphinemu.ui.main.GameSearch.filter(
+                    GameFileCacheManager.getGameFilesForPlatformTab(platformTab)
+                )
             )
         }
     }
