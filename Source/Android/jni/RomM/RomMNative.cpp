@@ -123,6 +123,14 @@ JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_connect(JN
   return engine ? romm_engine_connect(engine, synchronize ? 1 : 0) : NO_ENGINE;
 }
 
+JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_prefetchFile(JNIEnv*, jclass,
+                                                                                    jlong file_id)
+{
+  romm_engine_t* const engine = Engine();
+  return engine ? romm_engine_prefetch_file(engine, static_cast<romm_file_id_t>(file_id)) :
+                  NO_ENGINE;
+}
+
 JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_disconnect(JNIEnv*, jclass)
 {
   romm_engine_t* const engine = Engine();

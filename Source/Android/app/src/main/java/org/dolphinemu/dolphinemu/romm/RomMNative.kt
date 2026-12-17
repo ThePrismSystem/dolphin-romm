@@ -39,6 +39,9 @@ object RomMNative {
 
     @JvmStatic external fun disconnect(): Int
 
+    /** Downloads the whole file in the background from the moment Dolphin opens it. */
+    @JvmStatic external fun prefetchFile(fileId: Long): Int
+
     /** Returns [result, published]. */
     @JvmStatic external fun refreshCatalog(reuseStaged: Boolean): IntArray
 

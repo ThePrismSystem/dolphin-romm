@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import org.dolphinemu.dolphinemu.DolphinApplication
 import org.dolphinemu.dolphinemu.R
 import org.dolphinemu.dolphinemu.romm.RomMManager
+import org.dolphinemu.dolphinemu.romm.RomMNative
 import org.dolphinemu.dolphinemu.romm.RomMPaths
 import org.dolphinemu.dolphinemu.services.GameFileCacheManager
 import org.dolphinemu.dolphinemu.ui.platform.Platform
@@ -95,8 +96,9 @@ object RomMSaveSync {
     private suspend fun pullBeforeBoot(path: String) {
         val gate = BootGate()
         val work = RomMManager.scope.async {
-            if (RomMPaths.isRomMPath(path) && !RomMManager.ensureConnected()) {
-                toast(R.string.romm_stream_unavailable)
+            if (RomMPaths.isRomMPath(path)) {
+                if (RomMManager.ensureConnected()) RomMPaths.fileId(path)?.let { RomMNative.prefetchFile(it) }
+                else toast(R.string.romm_stream_unavailable)
             }
             val target = resolve(path) ?: return@async
             markPending(target)
