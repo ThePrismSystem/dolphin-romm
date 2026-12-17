@@ -128,4 +128,4 @@
 	shallow = true
 [submodule "Externals/RomM-On-Demand"]
 	path = Externals/RomM-On-Demand
-	url = https://github.com/joonboi/RomM-On-Demand.git
+	url = https://github.com/ThePrismSystem/RomM-On-Demand.git
