@@ -126,6 +126,7 @@ JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_connect(JN
 JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_romm_RomMNative_prefetchFile(JNIEnv*, jclass,
                                                                                     jlong file_id)
 {
+  RomM::SetPlayedFile(static_cast<u64>(file_id));
   romm_engine_t* const engine = Engine();
   return engine ? romm_engine_prefetch_file(engine, static_cast<romm_file_id_t>(file_id)) :
                   NO_ENGINE;

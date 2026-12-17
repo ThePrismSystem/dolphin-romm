@@ -35,6 +35,10 @@ void SetKnownFiles(std::unordered_map<u64, KnownFile> files);
 
 std::optional<u64> ParseFileId(std::string_view path);
 
+// The catalog file of the game that is booting. The streaming stats panel shows this file, and
+// starts afresh with each call.
+void SetPlayedFile(u64 file_id);
+
 // The ids of catalog files opened since the last call. Lets the app show how far a game-list scan
 // has got reading RomM games.
 std::vector<u64> TakeOpenedFileIds();

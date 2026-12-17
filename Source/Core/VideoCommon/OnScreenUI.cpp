@@ -28,6 +28,7 @@
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/Present.h"
 #include "VideoCommon/Statistics.h"
+#include "VideoCommon/StreamingStats.h"  // RomM
 #include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoConfig.h"
 
@@ -419,6 +420,7 @@ void OnScreenUI::Finalize()
 
   auto& perf_metrics = Core::System::GetInstance().GetPerfMetrics();
   perf_metrics.DrawImGuiStats(m_backbuffer_scale);
+  StreamingStats::Draw(m_backbuffer_scale);  // RomM
   DrawDebugText();
   OSD::DrawMessages();
   DrawChallengesAndLeaderboards();
