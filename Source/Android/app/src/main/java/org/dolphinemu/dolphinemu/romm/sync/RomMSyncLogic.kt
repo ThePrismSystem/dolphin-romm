@@ -92,6 +92,7 @@ data class RemoteAsset(
     val slot: String? = null,
     @SerialName("content_hash") val contentHash: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("file_size_bytes") val sizeBytes: Long? = null,
 )
 
 object RemoteSelection {
@@ -100,24 +101,146 @@ object RemoteSelection {
     // "GAMEID.s03", or with a capture stamp before the slot: "GAMEID [stamp].s03".
     private val STATE_SLOT = Regex("""\.s(\d{2})$""")
 
-    private fun newestFirst(): Comparator<RemoteAsset> =
+    fun newestFirst(): Comparator<RemoteAsset> =
         compareByDescending<RemoteAsset> { asset ->
             asset.updatedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
         }.thenByDescending { it.id }
 
     private fun isDolphin(asset: RemoteAsset) = asset.emulator.equals(EMULATOR, ignoreCase = true)
 
-    fun newestSave(saves: List<RemoteAsset>): RemoteAsset? =
-        saves.filter(::isDolphin).sortedWith(newestFirst()).firstOrNull()
+    fun newestSave(saves: List<RemoteAsset>): RemoteAsset? = savesNewestFirst(saves).firstOrNull()
+
+    fun savesNewestFirst(saves: List<RemoteAsset>): List<RemoteAsset> =
+        saves.filter(::isDolphin).sortedWith(newestFirst())
+
+    fun statesInSlot(states: List<RemoteAsset>, gameId: String, slot: Int): List<RemoteAsset> =
+        states.filter { isDolphin(it) && it.fileName.startsWith(gameId) && slotOf(it) == slot }
+            .sortedWith(newestFirst())
+
+    private fun slotOf(asset: RemoteAsset): Int? = STATE_SLOT.find(asset.fileName)?.groupValues?.get(1)?.toInt()
 
     fun newestStatesBySlot(states: List<RemoteAsset>, gameId: String): Map<Int, RemoteAsset> =
         states.filter { isDolphin(it) && it.fileName.startsWith(gameId) }
-            .mapNotNull { asset ->
-                val slot = STATE_SLOT.find(asset.fileName)?.groupValues?.get(1)?.toInt()
-                slot?.let { it to asset }
-            }
+            .mapNotNull { asset -> slotOf(asset)?.let { it to asset } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, assets) -> assets.sortedWith(newestFirst()).first() }
+}
+
+/**
+ * One save set's hashes on the device: its own copy, the copy it last agreed on with RomM, and the
+ * RomM version the player turned down. Null when there is none.
+ */
+data class SetStatus(val local: String?, val synced: String?, val declined: String?)
+
+@Serializable
+data class OfferedVersion(val id: Long, val updatedAt: String?, val sizeBytes: Long?, val onThor: Boolean)
+
+@Serializable
+data class OfferedState(val slot: Int, val version: OfferedVersion, val thorHasState: Boolean)
+
+/** What the save picker shows. An empty [saves] hides the in-game save section. */
+@Serializable
+data class SaveOffer(
+    val title: String,
+    val anytime: Boolean,
+    val saves: List<OfferedVersion>,
+    val thorHasSave: Boolean,
+    val preselectedSave: Long?,
+    val states: List<OfferedState>,
+    val statesChecked: Boolean,
+)
+
+/** The player's answer: a RomM save version (null keeps the device's or takes none) and state slots. */
+@Serializable
+data class SaveSelection(val saveId: Long?, val stateSlots: Set<Int>) {
+    companion object {
+        val NONE = SaveSelection(null, emptySet())
+    }
+}
+
+/** What to do with one save set once the player has chosen. */
+data class ChoicePlan(
+    val uploadLocalFirst: Boolean,
+    val download: RemoteAsset?,
+    /** Record as the copy last agreed on; null leaves it. */
+    val syncedAfter: String?,
+    /** Record as turned down; null clears it. */
+    val declined: String?,
+)
+
+object SavePicker {
+    const val MAX_VERSIONS = 20
+
+    /**
+     * What to offer for a game, or null when there's nothing to ask. Before boot ([anytime] false)
+     * that's RomM versions the device hasn't seen, or anything at all when the device has no save and
+     * no states, minus versions the player turned down. From the menu it's everything RomM has.
+     */
+    fun offer(
+        title: String,
+        anytime: Boolean,
+        save: SetStatus,
+        saves: List<RemoteAsset>,
+        states: Map<Int, SetStatus>,
+        newestStates: Map<Int, RemoteAsset>,
+    ): SaveOffer? {
+        val versions = RemoteSelection.savesNewestFirst(saves)
+        val newest = versions.firstOrNull()
+        val thorEmpty = save.local == null && states.values.all { it.local == null }
+        fun wanted(asset: RemoteAsset, status: SetStatus): Boolean {
+            val hash = asset.contentHash
+            return if (thorEmpty) hash == null || hash != status.declined
+            else hash != null && hash != status.local && hash != status.synced && hash != status.declined
+        }
+        fun statusOf(slot: Int) = states[slot] ?: SetStatus(null, null, null)
+        fun offered(asset: RemoteAsset, local: String?) =
+            OfferedVersion(asset.id, asset.updatedAt, asset.sizeBytes, asset.contentHash != null && asset.contentHash == local)
+
+        val saveOffered = newest != null && (anytime || wanted(newest, save))
+        val slots = newestStates.toSortedMap().filter { (slot, asset) -> anytime || wanted(asset, statusOf(slot)) }
+        if (!saveOffered && slots.isEmpty()) return null
+
+        val listed = if (saveOffered) versions.take(MAX_VERSIONS) else emptyList()
+        val preselected = when {
+            newest == null || !saveOffered -> null
+            !anytime -> newest.id
+            else -> listed.firstOrNull { it.contentHash != null && it.contentHash == save.local }?.id
+                ?: if (save.local != null) null else newest.id
+        }
+        return SaveOffer(
+            title = title,
+            anytime = anytime,
+            saves = listed.map { offered(it, save.local) },
+            thorHasSave = save.local != null,
+            preselectedSave = preselected,
+            states = slots.map { (slot, asset) ->
+                OfferedState(slot, offered(asset, statusOf(slot).local), statusOf(slot).local != null)
+            },
+            statesChecked = !anytime,
+        )
+    }
+
+    /**
+     * The transfers and bookkeeping for one save set: [chosen] is the RomM version picked (null keeps
+     * the device's copy or takes none), [remote] all of RomM's versions of the set. Whenever the
+     * device keeps a copy, RomM's newest is recorded as agreed on, so the device's copy uploads on
+     * exit and becomes the newest everywhere.
+     */
+    fun plan(chosen: RemoteAsset?, localHash: String?, remote: List<RemoteAsset>): ChoicePlan {
+        val newestHash = remote.sortedWith(RemoteSelection.newestFirst()).firstOrNull()?.contentHash
+        if (chosen == null) {
+            return if (localHash != null) ChoicePlan(false, null, newestHash, null)
+            else ChoicePlan(false, null, null, newestHash)
+        }
+        val sameAsThor = chosen.contentHash != null && chosen.contentHash == localHash
+        val uploadFirst = localHash != null && !sameAsThor && remote.none { it.contentHash == localHash }
+        return ChoicePlan(
+            uploadLocalFirst = uploadFirst,
+            download = if (sameAsThor) null else chosen,
+            syncedAfter = if (uploadFirst) localHash else newestHash,
+            declined = null,
+        )
+    }
 }
 
 /** Finds, reads and replaces a game's save files on the device. */
