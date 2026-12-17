@@ -34,6 +34,15 @@ class GameFileCache {
     @Synchronized
     external fun update(gamePaths: Array<String>): Boolean
 
+    // RomM fork: runs on the updating thread each time update() adds a game.
+    @Volatile
+    var gameAddedListener: (() -> Unit)? = null
+
+    @Keep
+    private fun onGameAdded() {
+        gameAddedListener?.invoke()
+    }
+
     /**
      * For each game that already is in the cache, scans the folder that contains the game
      * for additional metadata files (PNG/XML).
