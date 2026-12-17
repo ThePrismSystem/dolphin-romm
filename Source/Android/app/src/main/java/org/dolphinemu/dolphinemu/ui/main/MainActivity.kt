@@ -116,6 +116,7 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_game_grid, menu)
+        GameSearch.attach(menu.findItem(R.id.menu_search)) { showGames() } // Search (fork)
         this.menu = menu
         return true
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Game list search (fork) -->
+<resources>
+    <string name="game_search">Search</string>
+    <string name="game_search_hint">Search games</string>
+</resources>
