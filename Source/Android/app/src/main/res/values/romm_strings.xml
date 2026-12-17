@@ -6,7 +6,14 @@
     <string name="romm_back">Back</string>
 
     <string name="romm_status_not_configured">Not signed in</string>
-    <string name="romm_status_connecting">Connecting…</string>
+    <string name="romm_step_signing_in">Signing in…</string>
+    <string name="romm_step_signed_in">Signed in as %1$s</string>
+    <string name="romm_step_downloading">Downloading library list…</string>
+    <string name="romm_step_downloaded">%1$s received</string>
+    <string name="romm_step_found">Found %1$d GameCube and Wii games</string>
+    <string name="romm_step_reading">Reading game details %1$d / %2$d</string>
+    <string name="romm_step_ready">Library ready</string>
+    <string name="romm_scan_progress">Reading RomM games %1$d / %2$d</string>
     <string name="romm_status_connected">Connected · %1$d games</string>
     <string name="romm_status_failed">Can\'t connect: %1$s</string>
 

@@ -3,13 +3,18 @@
 package org.dolphinemu.dolphinemu.romm
 
 import android.content.Context
+import android.net.TrafficStats
+import android.os.Process
 import android.util.Base64
 import androidx.lifecycle.Observer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,8 +23,10 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.dolphinemu.dolphinemu.model.GameFile
+import org.dolphinemu.dolphinemu.romm.sync.RomMApiClient
 import org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync
 import org.dolphinemu.dolphinemu.services.GameFileCacheManager
+import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 import org.dolphinemu.dolphinemu.utils.AfterDirectoryInitializationRunner
 import org.dolphinemu.dolphinemu.utils.DirectoryInitialization
 import org.dolphinemu.dolphinemu.utils.Log
@@ -34,18 +41,31 @@ import java.security.cert.X509Certificate
 object RomMManager {
     sealed interface Status {
         data object NotConfigured : Status
-        data object Connecting : Status
+        data object SigningIn : Status
+        data object DownloadingList : Status
         data class Connected(val gameCount: Int) : Status
-        data class Failed(val message: String) : Status
+
+        /** [signInRejected]: the server refused the session, as opposed to a later step failing. */
+        data class Failed(val message: String, val signInRejected: Boolean = false) : Status
     }
 
     private const val PLATFORMS = """["ngc","wii"]"""
     private const val LINE_LENGTH = 64
+    private const val SCAN_POLL_MS = 500L
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _status = MutableStateFlow<Status>(Status.NotConfigured)
     val status: StateFlow<Status> = _status
+
+    /** Set while Dolphin's game list reads RomM games it hasn't cached; null otherwise. */
+    private val _scan = MutableStateFlow<LibraryScan?>(null)
+    val scan: StateFlow<LibraryScan?> = _scan
+
+    /** The game-grid tab for each RomM library folder, from the server's platform list. */
+    @Volatile private var tabsByFolder: Map<String, PlatformTab> = emptyMap()
+    @Volatile private var cachedRomMPaths: Set<String> = emptySet()
+    private var scanJob: Job? = null // main thread only
 
     private val engineLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
@@ -63,12 +83,17 @@ object RomMManager {
 
     fun onApplicationCreate(context: Context) {
         appContext = context.applicationContext
+        GameFileCacheManager.isRescanning().observeForever(::trackScan)
         AfterDirectoryInitializationRunner().runWithoutLifecycle {
             scope.launch {
                 ensureLibraryLoaded()
                 initializeEngine()
                 RomMSaveSync.catchUp()
-                if (prefs.credentials != null) connect()
+                if (prefs.hasCredentials && connect() &&
+                    CatalogAge.isStale(prefs.lastCatalogSync, System.currentTimeMillis())
+                ) {
+                    refreshLibrary()
+                }
             }
         }
     }
@@ -102,6 +127,7 @@ object RomMManager {
      * each game ID belongs to and returns the games to show, without RomM copies of local games.
      */
     fun onGamesScanned(games: Array<GameFile>): Array<GameFile> {
+        cachedRomMPaths = games.map { it.getPath() }.filter(RomMPaths::isRomMPath).toSet()
         val infos = games.associateWith {
             GameInfo(it.getPath(), it.getGameId(), it.getRevision(), it.getDiscNumber())
         }
@@ -118,13 +144,16 @@ object RomMManager {
         return RomMGameList.hideRemoteDuplicates(games.toList()) { infos.getValue(it) }.toTypedArray()
     }
 
+    // The suspend functions below make blocking network calls and are called from the UI, so each
+    // one moves to Dispatchers.IO itself.
+
     /** Signs in with new credentials, replacing any previous connection. */
-    suspend fun signIn(credentials: RomMCredentials): Boolean {
+    suspend fun signIn(credentials: RomMCredentials): Boolean = withContext(Dispatchers.IO) {
         prefs.credentials = credentials
-        return connect()
+        connectLocked(synchronize = true, freshSignIn = true)
     }
 
-    suspend fun signOut() {
+    suspend fun signOut() = withContext(Dispatchers.IO) {
         engineLock.withLock {
             if (engineReady) {
                 RomMNative.disconnect()
@@ -137,24 +166,39 @@ object RomMManager {
     }
 
     /** Connects (or reconnects) with the stored credentials and refreshes the library listing. */
-    suspend fun connect(): Boolean = engineLock.withLock {
+    suspend fun connect(): Boolean = withContext(Dispatchers.IO) { connectLocked(synchronize = false) }
+
+    /**
+     * [synchronize]: download the library list even if the engine has one from an earlier session.
+     * [freshSignIn]: credentials the server rejects are forgotten, so the sign-in form returns.
+     */
+    private suspend fun connectLocked(synchronize: Boolean, freshSignIn: Boolean = false): Boolean = engineLock.withLock {
         val credentials = prefs.credentials
         if (credentials == null || !engineReady) {
             _status.value = Status.NotConfigured
             return@withLock false
         }
 
-        _status.value = Status.Connecting
+        _status.value = Status.SigningIn
         if (connected) {
             RomMNative.disconnect()
             connected = false
         }
         applyEngineSettings()
 
-        var result = RomMNative.configureSession(
+        val session = RomMNative.configureSession(
             credentials.server, credentials.username, credentials.password, credentials.allowHttp
         )
-        if (result == RomMNative.OK) result = RomMNative.connect(true)
+        if (session != RomMNative.OK) {
+            val message = RomMNative.resultString(session)
+            Log.error("[RomM] Signing in failed: $message")
+            if (freshSignIn) prefs.credentials = null
+            _status.value = Status.Failed(message, signInRejected = true)
+            return@withLock false
+        }
+
+        startDownload()
+        val result = RomMNative.connect(synchronize)
         if (result != RomMNative.OK) {
             val message = RomMNative.resultString(result)
             Log.error("[RomM] Connecting failed: $message")
@@ -163,7 +207,12 @@ object RomMManager {
         }
 
         connected = true
+        if (synchronize) prefs.lastCatalogSync = System.currentTimeMillis()
+        runCatching { RomMPlatforms.tabsByFolder(RomMApiClient(credentials).listPlatforms()) }
+            .onSuccess { tabsByFolder = it }
+            .onFailure { Log.warning("[RomM] Listing platforms failed: ${it.message}") }
         refreshListing()
+        markScanPending()
         _status.value = Status.Connected(catalog.size)
         requestRescan()
         true
@@ -173,9 +222,10 @@ object RomMManager {
     suspend fun ensureConnected(): Boolean = connected || connect()
 
     /** Fetches the latest catalog from the server. */
-    suspend fun refreshLibrary(): Boolean {
-        if (!connected) return connect()
-        engineLock.withLock {
+    suspend fun refreshLibrary(): Boolean = withContext(Dispatchers.IO) {
+        if (!connected) return@withContext connectLocked(synchronize = true)
+        val refreshed = engineLock.withLock {
+            startDownload()
             var outcome = RomMNative.refreshCatalog(false)
             if (outcome[0] == RomMNative.OK && outcome[1] == 0) {
                 // Publication waits for open files to close; try once more with the staged copy.
@@ -183,13 +233,16 @@ object RomMManager {
             }
             if (outcome[0] != RomMNative.OK) {
                 _status.value = Status.Failed(RomMNative.resultString(outcome[0]))
-                return false
+                return@withLock false
             }
+            if (outcome[1] == 1) prefs.lastCatalogSync = System.currentTimeMillis()
             refreshListing()
+            markScanPending()
             _status.value = Status.Connected(catalog.size)
+            true
         }
-        requestRescan()
-        return true
+        if (refreshed) requestRescan()
+        refreshed
     }
 
     /** Returns the protocol probe status, or a negative result code on failure. */
@@ -257,7 +310,43 @@ object RomMManager {
             if (stored.exists()) links = json.decodeFromString(linksSerializer, stored.readText())
         }
         pushKnownSizes()
-        if (prefs.credentials != null && _status.value == Status.NotConfigured) _status.value = Status.Connecting
+        if (prefs.hasCredentials && _status.value == Status.NotConfigured) _status.value = Status.SigningIn
+    }
+
+    /** The app's received-bytes counter when the current library download started. */
+    @Volatile var downloadStartRxBytes = 0L
+        private set
+
+    private fun startDownload() {
+        downloadStartRxBytes = TrafficStats.getUidRxBytes(Process.myUid())
+        _status.value = Status.DownloadingList
+    }
+
+    /** Shows the game-details step as pending until the rescan requested next picks it up. */
+    private fun markScanPending() {
+        val counter = ScanCounter.forScan(catalog, cachedRomMPaths, tabsByFolder)
+        _scan.value = if (counter.total > 0) counter.record(LongArray(0)) else null
+    }
+
+    /** Follows Dolphin's game-list rescans, counting the RomM games each one reads. */
+    private fun trackScan(rescanning: Boolean) {
+        scanJob?.cancel()
+        scanJob = null
+        if (!rescanning) return
+        scanJob = scope.launch {
+            try {
+                ensureLibraryLoaded()
+                val counter = ScanCounter.forScan(catalog, cachedRomMPaths, tabsByFolder)
+                if (counter.total == 0) return@launch
+                RomMNative.takeOpenedFileIds() // opens before this scan don't count
+                while (isActive) {
+                    _scan.value = counter.record(RomMNative.takeOpenedFileIds())
+                    delay(SCAN_POLL_MS)
+                }
+            } finally {
+                _scan.value = null
+            }
+        }
     }
 
     /** Rescans the game list, waiting for a rescan already in progress to finish first. */

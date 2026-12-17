@@ -32,6 +32,12 @@
             app:tabIndicatorHeight="3dp"
             app:tabMode="fixed" />
 
+        <!-- RomM: progress while newly added RomM games are read -->
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/romm_scan_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.viewpager.widget.ViewPager

@@ -4,6 +4,7 @@ package org.dolphinemu.dolphinemu.romm.sync
 
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.dolphinemu.dolphinemu.romm.RemotePlatform
 import org.dolphinemu.dolphinemu.romm.RomMCredentials
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -19,6 +20,9 @@ class RomMApiClient(private val credentials: RomMCredentials) {
     private val authorization = "Basic " + Base64.getEncoder().encodeToString(
         "${credentials.username}:${credentials.password}".toByteArray(Charsets.UTF_8)
     )
+
+    fun listPlatforms(): List<RemotePlatform> =
+        json.decodeFromString(ListSerializer(RemotePlatform.serializer()), String(request("GET", "/api/platforms")))
 
     fun listSaves(romId: Long): List<RemoteAsset> =
         json.decodeFromString(assetList, String(request("GET", "/api/saves?rom_id=$romId&slot=$SLOT")))

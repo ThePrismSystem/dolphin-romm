@@ -68,6 +68,11 @@ class RomMPrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_SYNC, null) ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_SYNC, value).apply()
 
+    /** When the app last downloaded the full library list, in epoch milliseconds; 0 if never. */
+    var lastCatalogSync: Long
+        get() = prefs.getLong(KEY_LAST_CATALOG_SYNC, 0)
+        set(value) = prefs.edit().putLong(KEY_LAST_CATALOG_SYNC, value).apply()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -110,5 +115,6 @@ class RomMPrefs(context: Context) {
         private const val KEY_SYNC_STATES = "sync_states"
         private const val KEY_CACHE_MIB = "cache_mib"
         private const val KEY_LAST_SYNC = "last_sync"
+        private const val KEY_LAST_CATALOG_SYNC = "last_catalog_sync"
     }
 }

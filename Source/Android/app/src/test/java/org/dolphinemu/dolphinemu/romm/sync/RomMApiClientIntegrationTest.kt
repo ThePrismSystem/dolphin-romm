@@ -5,6 +5,7 @@ package org.dolphinemu.dolphinemu.romm.sync
 import org.dolphinemu.dolphinemu.romm.RomMCredentials
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,6 +29,13 @@ class RomMApiClientIntegrationTest {
         api = RomMApiClient(RomMCredentials(url!!, user!!, password!!, allowHttp = true))
         romId = System.getenv("ROMM_TEST_ROM_ID")?.toLongOrNull() ?: 1L
         gameId = System.getenv("ROMM_TEST_GAME_ID") ?: "GTSE01"
+    }
+
+    @Test
+    fun listsPlatformsWithTheirFolderNames() {
+        val platforms = api.listPlatforms()
+        assertTrue(platforms.isNotEmpty())
+        assertTrue(platforms.all { it.slug.isNotBlank() && it.fsSlug.isNotBlank() })
     }
 
     @Test

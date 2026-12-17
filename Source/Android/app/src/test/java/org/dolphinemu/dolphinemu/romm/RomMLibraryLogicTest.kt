@@ -2,6 +2,7 @@
 
 package org.dolphinemu.dolphinemu.romm
 
+import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -159,5 +160,150 @@ class RomMServerTest {
             RomMServer.nextStep("romm.example", RomMNative.PROTOCOL_UNAVAILABLE)
         )
         assertEquals(RomMServer.Step.Unreachable, RomMServer.nextStep("romm.example", -7))
+    }
+}
+
+class ScanCounterTest {
+    private val tabs = mapOf("gc" to PlatformTab.GAMECUBE, "wii" to PlatformTab.WII)
+
+    private fun file(id: Long, folder: String = "gc") =
+        RomMFile(fileId = id, romId = id, filename = "game$id.rvz", sizeBytes = 1, platformSlug = folder)
+
+    @Test
+    fun onlyGamesMissingFromTheCacheNeedReading() {
+        val catalog = listOf(file(1), file(2), file(3))
+        val counter = ScanCounter.forScan(catalog, cachedPaths = setOf(file(2).path, "/sdcard/local.iso"), tabs)
+        assertEquals(ScanProgress(0, 2), counter.record(longArrayOf()).overall)
+    }
+
+    @Test
+    fun countsEachGameToReadOnceAcrossPolls() {
+        val counter = ScanCounter.forScan(listOf(file(1), file(2), file(3)), cachedPaths = emptySet(), tabs)
+        assertEquals(ScanProgress(1, 3), counter.record(longArrayOf(1, 1)).overall)
+        assertEquals(ScanProgress(2, 3), counter.record(longArrayOf(1, 3, 99)).overall)
+    }
+
+    @Test
+    fun nothingToReadWhenEveryGameIsCached() {
+        val catalog = listOf(file(1))
+        assertEquals(0, ScanCounter.forScan(catalog, setOf(file(1).path), tabs).total)
+    }
+
+    @Test
+    fun splitsProgressByTheTabEachGameShowsIn() {
+        val catalog = listOf(file(1), file(2), file(3, "wii"), file(4, "wii"))
+        val counter = ScanCounter.forScan(catalog, cachedPaths = setOf(file(3, "wii").path), tabs)
+        assertEquals(
+            mapOf(PlatformTab.GAMECUBE to ScanProgress(1, 2), PlatformTab.WII to ScanProgress(1, 1)),
+            counter.record(longArrayOf(2, 4)).byTab
+        )
+    }
+
+    @Test
+    fun aTabWithNothingToReadHasNoProgress() {
+        val catalog = listOf(file(1), file(2, "wii"))
+        val counter = ScanCounter.forScan(catalog, cachedPaths = setOf(file(2, "wii").path), tabs)
+        assertEquals(setOf(PlatformTab.GAMECUBE), counter.record(longArrayOf()).byTab.keys)
+    }
+
+    @Test
+    fun gamesFromAnUnknownFolderCountOnlyOverall() {
+        val counter = ScanCounter.forScan(listOf(file(1, "other")), cachedPaths = emptySet(), tabs)
+        val scan = counter.record(longArrayOf(1))
+        assertEquals(ScanProgress(1, 1), scan.overall)
+        assertTrue(scan.byTab.isEmpty())
+    }
+}
+
+class RomMPlatformsTest {
+    @Test
+    fun mapsEachFolderToTheTabOfItsRomMPlatform() {
+        val platforms = listOf(
+            RemotePlatform(slug = "ngc", fsSlug = "gc"),
+            RemotePlatform(slug = "wii", fsSlug = "wii"),
+            RemotePlatform(slug = "nes", fsSlug = "nes"),
+        )
+        assertEquals(
+            mapOf("gc" to PlatformTab.GAMECUBE, "wii" to PlatformTab.WII),
+            RomMPlatforms.tabsByFolder(platforms)
+        )
+    }
+}
+
+class LibraryStepsTest {
+    private val done = LibrarySteps.State.DONE
+    private val active = LibrarySteps.State.ACTIVE
+    private val failed = LibrarySteps.State.FAILED
+
+    @Test
+    fun signingIn() {
+        assertEquals(
+            listOf(LibrarySteps.Step(active, LibrarySteps.Kind.SIGNING_IN)),
+            LibrarySteps.of(RomMManager.Status.SigningIn, scan = null)
+        )
+    }
+
+    @Test
+    fun downloadingTheLibraryList() {
+        assertEquals(
+            listOf(
+                LibrarySteps.Step(done, LibrarySteps.Kind.SIGNED_IN),
+                LibrarySteps.Step(active, LibrarySteps.Kind.DOWNLOADING),
+            ),
+            LibrarySteps.of(RomMManager.Status.DownloadingList, scan = null)
+        )
+    }
+
+    @Test
+    fun readingGameDetailsThenReady() {
+        val found = LibrarySteps.Step(done, LibrarySteps.Kind.FOUND, count = 412)
+        assertEquals(
+            listOf(
+                LibrarySteps.Step(done, LibrarySteps.Kind.SIGNED_IN),
+                found,
+                LibrarySteps.Step(active, LibrarySteps.Kind.READING, count = 37, total = 412),
+            ),
+            LibrarySteps.of(RomMManager.Status.Connected(412), ScanProgress(37, 412))
+        )
+        assertEquals(
+            listOf(LibrarySteps.Step(done, LibrarySteps.Kind.SIGNED_IN), found, LibrarySteps.Step(done, LibrarySteps.Kind.READY)),
+            LibrarySteps.of(RomMManager.Status.Connected(412), scan = null)
+        )
+    }
+
+    @Test
+    fun failures() {
+        assertEquals(
+            listOf(LibrarySteps.Step(failed, LibrarySteps.Kind.FAILED, message = "bad password")),
+            LibrarySteps.of(RomMManager.Status.Failed("bad password", signInRejected = true), scan = null)
+        )
+        assertEquals(
+            listOf(
+                LibrarySteps.Step(done, LibrarySteps.Kind.SIGNED_IN),
+                LibrarySteps.Step(failed, LibrarySteps.Kind.FAILED, message = "timeout"),
+            ),
+            LibrarySteps.of(RomMManager.Status.Failed("timeout", signInRejected = false), scan = null)
+        )
+        assertEquals(emptyList<LibrarySteps.Step>(), LibrarySteps.of(RomMManager.Status.NotConfigured, scan = null))
+    }
+}
+
+class CatalogAgeTest {
+    private val day = 24 * 60 * 60 * 1000L
+
+    @Test
+    fun aCatalogNeverSyncedByTheAppIsStale() {
+        assertTrue(CatalogAge.isStale(lastSyncMs = 0, nowMs = 5 * day))
+    }
+
+    @Test
+    fun aCatalogIsFreshForADay() {
+        assertFalse(CatalogAge.isStale(lastSyncMs = 5 * day, nowMs = 6 * day - 1))
+        assertTrue(CatalogAge.isStale(lastSyncMs = 5 * day, nowMs = 6 * day))
+    }
+
+    @Test
+    fun aClockThatWentBackwardsCountsAsStale() {
+        assertTrue(CatalogAge.isStale(lastSyncMs = 5 * day, nowMs = 4 * day))
     }
 }

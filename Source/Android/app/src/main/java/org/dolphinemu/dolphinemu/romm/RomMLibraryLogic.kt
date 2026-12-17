@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 
 /** Paths of the form `romm://<file id>/<file name>`, which the native RomM glue streams. */
 object RomMPaths {
@@ -138,4 +139,90 @@ object RomMServer {
             else -> Step.Unreachable
         }
     }
+}
+
+/** How far Dolphin has got reading the details (header, banner) of RomM games it hadn't cached. */
+data class ScanProgress(val read: Int, val total: Int) {
+    val fraction: Float get() = if (total == 0) 1f else read.toFloat() / total
+}
+
+/** Counts the RomM games a game-list scan has to read, as their files get opened. */
+/** Progress over every game being read, and for each game-grid tab with games being read. */
+data class LibraryScan(val overall: ScanProgress, val byTab: Map<PlatformTab, ScanProgress>)
+
+class ScanCounter(private val toRead: Map<Long, PlatformTab?>) {
+    private val opened = HashSet<Long>()
+
+    val total: Int get() = toRead.size
+
+    fun record(openedFileIds: LongArray): LibraryScan {
+        openedFileIds.filterTo(opened) { it in toRead }
+        val byTab = toRead.entries
+            .mapNotNull { (fileId, tab) -> tab?.let { it to fileId } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, fileIds) -> ScanProgress(fileIds.count { it in opened }, fileIds.size) }
+        return LibraryScan(ScanProgress(opened.size, toRead.size), byTab)
+    }
+
+    companion object {
+        /** Dolphin only reads games its game list cache doesn't hold yet. */
+        fun forScan(catalog: List<RomMFile>, cachedPaths: Set<String>, tabsByFolder: Map<String, PlatformTab>) =
+            ScanCounter(
+                catalog.filter { it.path !in cachedPaths }
+                    .associate { it.fileId to tabsByFolder[it.platformSlug] }
+            )
+    }
+}
+
+/** A RomM platform: its slug, such as "ngc", and the folder its games are stored under, such as "gc". */
+@Serializable
+data class RemotePlatform(val slug: String, @SerialName("fs_slug") val fsSlug: String)
+
+object RomMPlatforms {
+    private val TABS = mapOf("ngc" to PlatformTab.GAMECUBE, "wii" to PlatformTab.WII)
+
+    /** The game-grid tab for each library folder; the catalog names games' platforms by folder. */
+    fun tabsByFolder(platforms: List<RemotePlatform>): Map<String, PlatformTab> =
+        platforms.mapNotNull { platform -> TABS[platform.slug]?.let { platform.fsSlug to it } }.toMap()
+}
+
+/** The lines of the progress list on the RomM screen: sign-in, library list, game details. */
+object LibrarySteps {
+    enum class State { DONE, ACTIVE, FAILED }
+    enum class Kind { SIGNING_IN, SIGNED_IN, DOWNLOADING, FOUND, READING, READY, FAILED }
+
+    data class Step(
+        val state: State,
+        val kind: Kind,
+        val count: Int = 0,
+        val total: Int = 0,
+        val message: String = "",
+    )
+
+    fun of(status: RomMManager.Status, scan: ScanProgress?): List<Step> {
+        val signedIn = Step(State.DONE, Kind.SIGNED_IN)
+        return when (status) {
+            RomMManager.Status.NotConfigured -> emptyList()
+            RomMManager.Status.SigningIn -> listOf(Step(State.ACTIVE, Kind.SIGNING_IN))
+            RomMManager.Status.DownloadingList -> listOf(signedIn, Step(State.ACTIVE, Kind.DOWNLOADING))
+            is RomMManager.Status.Connected -> listOf(
+                signedIn,
+                Step(State.DONE, Kind.FOUND, count = status.gameCount),
+                if (scan == null) Step(State.DONE, Kind.READY)
+                else Step(State.ACTIVE, Kind.READING, count = scan.read, total = scan.total),
+            )
+            is RomMManager.Status.Failed -> {
+                val failure = Step(State.FAILED, Kind.FAILED, message = status.message)
+                if (status.signInRejected) listOf(failure) else listOf(signedIn, failure)
+            }
+        }
+    }
+}
+
+/** The library list is downloaded again in the background once it's a day old. */
+object CatalogAge {
+    private const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
+
+    fun isStale(lastSyncMs: Long, nowMs: Long): Boolean =
+        lastSyncMs <= 0 || nowMs < lastSyncMs || nowMs - lastSyncMs >= MAX_AGE_MS
 }
