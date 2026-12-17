@@ -107,3 +107,35 @@ object RomMGameList {
             }
     }
 }
+
+/** Turns what the user typed as the server address, and the protocol probe's verdict, into the next sign-in step. */
+object RomMServer {
+    sealed interface Step {
+        data class SignIn(val url: String, val allowHttp: Boolean) : Step
+        data class AskHttp(val url: String) : Step
+        data object CertificateFailure : Step
+        data object Unreachable : Step
+    }
+
+    /**
+     * The probe needs the address as typed: it only offers plain HTTP for an address without a
+     * scheme, never for one that asked for https://.
+     */
+    fun probeTarget(input: String): String = input.trim().trimEnd('/')
+
+    /** A base URL for what the user typed; a bare host becomes https://. */
+    fun normalize(input: String): String {
+        val trimmed = probeTarget(input)
+        return if (trimmed.contains("://")) trimmed else "https://$trimmed"
+    }
+
+    fun nextStep(input: String, probeStatus: Int): Step {
+        val url = normalize(input)
+        return when (probeStatus) {
+            RomMNative.PROTOCOL_HTTPS_AVAILABLE -> Step.SignIn(url, allowHttp = url.startsWith("http://"))
+            RomMNative.PROTOCOL_HTTP_APPROVAL_REQUIRED -> Step.AskHttp("http://" + url.substringAfter("://"))
+            RomMNative.PROTOCOL_CERTIFICATE_FAILURE -> Step.CertificateFailure
+            else -> Step.Unreachable
+        }
+    }
+}

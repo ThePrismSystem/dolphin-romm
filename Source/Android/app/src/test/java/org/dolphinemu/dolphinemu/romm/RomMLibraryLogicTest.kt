@@ -116,3 +116,48 @@ class RomMGameListTest {
         assertNull(map["GUNK01"])
     }
 }
+
+class RomMServerTest {
+    @Test
+    fun probesTheAddressAsTypedSoABareHostCanFallBackToHttp() {
+        assertEquals("10.0.2.2:18080", RomMServer.probeTarget(" 10.0.2.2:18080/ "))
+        assertEquals("https://romm.example", RomMServer.probeTarget("https://romm.example/"))
+    }
+
+    @Test
+    fun signsInOverHttpsForABareHostThatAnswersOverHttps() {
+        assertEquals(
+            RomMServer.Step.SignIn("https://romm.example", allowHttp = false),
+            RomMServer.nextStep("romm.example", RomMNative.PROTOCOL_HTTPS_AVAILABLE)
+        )
+    }
+
+    @Test
+    fun signsInOverHttpWhenTheUserTypedHttp() {
+        assertEquals(
+            RomMServer.Step.SignIn("http://192.168.1.5:8080", allowHttp = true),
+            RomMServer.nextStep("http://192.168.1.5:8080/", RomMNative.PROTOCOL_HTTPS_AVAILABLE)
+        )
+    }
+
+    @Test
+    fun asksBeforeUsingHttpForABareHost() {
+        assertEquals(
+            RomMServer.Step.AskHttp("http://10.0.2.2:18080"),
+            RomMServer.nextStep("10.0.2.2:18080", RomMNative.PROTOCOL_HTTP_APPROVAL_REQUIRED)
+        )
+    }
+
+    @Test
+    fun reportsCertificateAndUnreachableFailures() {
+        assertEquals(
+            RomMServer.Step.CertificateFailure,
+            RomMServer.nextStep("romm.example", RomMNative.PROTOCOL_CERTIFICATE_FAILURE)
+        )
+        assertEquals(
+            RomMServer.Step.Unreachable,
+            RomMServer.nextStep("romm.example", RomMNative.PROTOCOL_UNAVAILABLE)
+        )
+        assertEquals(RomMServer.Step.Unreachable, RomMServer.nextStep("romm.example", -7))
+    }
+}

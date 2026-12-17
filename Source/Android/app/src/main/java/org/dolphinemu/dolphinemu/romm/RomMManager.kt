@@ -290,10 +290,4 @@ object RomMManager {
         }
         return pem.toString()
     }
-
-    /** Normalizes what the user typed into a base URL; a bare host becomes https://. */
-    fun normalizeServer(input: String): String {
-        val trimmed = input.trim().trimEnd('/')
-        return if (trimmed.contains("://")) trimmed else "https://$trimmed"
-    }
 }

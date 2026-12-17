@@ -116,14 +116,13 @@ private fun RomMSettingsScreen(onBack: () -> Unit) {
         scope.launch {
             busy = true
             message = null
-            val url = RomMManager.normalizeServer(server)
-            val probe = withContext(Dispatchers.IO) { RomMManager.probe(url) }
+            val probe = withContext(Dispatchers.IO) { RomMManager.probe(RomMServer.probeTarget(server)) }
             busy = false
-            when (probe) {
-                RomMNative.PROTOCOL_HTTPS_AVAILABLE -> signIn(url, allowHttp = url.startsWith("http://"))
-                RomMNative.PROTOCOL_HTTP_APPROVAL_REQUIRED -> askHttpFor = "http://" + url.substringAfter("://")
-                RomMNative.PROTOCOL_CERTIFICATE_FAILURE -> message = R.string.romm_server_certificate
-                else -> message = R.string.romm_server_unreachable
+            when (val step = RomMServer.nextStep(server, probe)) {
+                is RomMServer.Step.SignIn -> signIn(step.url, step.allowHttp)
+                is RomMServer.Step.AskHttp -> askHttpFor = step.url
+                RomMServer.Step.CertificateFailure -> message = R.string.romm_server_certificate
+                RomMServer.Step.Unreachable -> message = R.string.romm_server_unreachable
             }
         }
     }
