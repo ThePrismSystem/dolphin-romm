@@ -13,6 +13,8 @@ target_sources(main PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/RomMNative.cpp
   ${CMAKE_CURRENT_LIST_DIR}/RomMStream.cpp
   ${CMAKE_CURRENT_LIST_DIR}/RomMStream.h
+  ${CMAKE_CURRENT_LIST_DIR}/RomMStreamStats.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/RomMStreamStats.h
 )
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR}/Externals/RomM-On-Demand/include)
 target_link_libraries(main PRIVATE romm_engine)

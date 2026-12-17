@@ -172,6 +172,8 @@ add_library(videocommon
   Spirv.h
   Statistics.cpp
   Statistics.h
+  StreamingStats.cpp  # RomM
+  StreamingStats.h  # RomM
   TextureCacheBase.cpp
   TextureCacheBase.h
   TextureConfig.cpp

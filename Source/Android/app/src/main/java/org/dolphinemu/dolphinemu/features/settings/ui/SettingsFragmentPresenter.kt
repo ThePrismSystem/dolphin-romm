@@ -1973,6 +1973,14 @@ class SettingsFragmentPresenter(
                 R.string.show_fps_description
             )
         )
+        sl.add( // RomM
+            SwitchSetting(
+                context,
+                BooleanSetting.GFX_SHOW_ROMM_STREAMING_STATS,
+                R.string.romm_streaming_stats,
+                R.string.romm_streaming_stats_description
+            )
+        )
         sl.add(
             SwitchSetting(
                 context,

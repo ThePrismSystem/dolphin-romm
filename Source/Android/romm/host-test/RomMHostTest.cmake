@@ -5,7 +5,9 @@ find_package(RomM CONFIG REQUIRED PATHS ${ROMM_HOST_PREFIX} NO_DEFAULT_PATH)
 
 add_dolphin_test(RomMStreamTest
   ${CMAKE_CURRENT_LIST_DIR}/RomMStreamTest.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/RomMStreamStatsTest.cpp
   ${PROJECT_SOURCE_DIR}/Source/Android/jni/RomM/RomMStream.cpp
+  ${PROJECT_SOURCE_DIR}/Source/Android/jni/RomM/RomMStreamStats.cpp
 )
 target_include_directories(RomMStreamTest PRIVATE
   ${PROJECT_SOURCE_DIR}/Source/Android
