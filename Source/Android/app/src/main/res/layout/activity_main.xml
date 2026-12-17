@@ -32,6 +32,13 @@
             app:tabIndicatorHeight="3dp"
             app:tabMode="fixed" />
 
+        <!-- Letter bar (fork): touch or drag to jump through the grid by title -->
+        <org.dolphinemu.dolphinemu.ui.main.LetterBarView
+            android:id="@+id/letter_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurface" />
+
         <!-- RomM: progress while newly added RomM games are read -->
         <androidx.compose.ui.platform.ComposeView
             android:id="@+id/romm_scan_bar"

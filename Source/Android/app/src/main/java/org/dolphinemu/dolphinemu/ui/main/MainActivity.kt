@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         org.dolphinemu.dolphinemu.romm.RomMScanBar.attach(binding.rommScanBar, binding.pagerPlatforms) // RomM
+        LetterBar.attach(binding.letterBar, binding.pagerPlatforms, supportFragmentManager) // Letter bar (fork)
 
         setInsets()
         ThemeHelper.enableStatusBarScrollTint(this, binding.appbarMain)
