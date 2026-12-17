@@ -1,199 +1,58 @@
-# Dolphin - A GameCube and Wii Emulator
+# Dolphin RomM
 
-[Homepage](https://dolphin-emu.org/) | [Project Site](https://github.com/dolphin-emu/dolphin) | [Buildbot](https://dolphin.ci/) | [Forums](https://forums.dolphin-emu.org/) | [Wiki](https://wiki.dolphin-emu.org/) | [GitHub Wiki](https://github.com/dolphin-emu/dolphin/wiki) | [Issue Tracker](https://bugs.dolphin-emu.org/projects/emulator/issues) | [Coding Style](https://github.com/dolphin-emu/dolphin/blob/master/Contributing.md) | [Transifex Page](https://app.transifex.com/dolphinemu/dolphin-emu/dashboard/) | [Analytics](https://mon.dolphin-emu.org/)
+Dolphin RomM is an unofficial Android fork of [Dolphin](https://github.com/dolphin-emu/dolphin), the GameCube and Wii emulator. It plays GameCube and Wii games straight from a [RomM](https://github.com/rommapp/romm) server and keeps their saves in sync with it. It is not affiliated with the Dolphin Emulator project or with RomM.
 
-Dolphin is an emulator for running GameCube and Wii games on Windows,
-Linux, macOS, and recent Android devices. It's licensed under the terms
-of the GNU General Public License, version 2 or later (GPLv2+).
+Only the Android app is changed. Everything else is upstream Dolphin.
 
-Please read the [FAQ](https://dolphin-emu.org/docs/faq/) before using Dolphin.
+## What's different
 
-## System Requirements
+- Sign in to a RomM server and its GameCube and Wii games show up in the game grid next to the games on the device. A game you also have on the device is listed once, as the local copy.
+- Games are streamed from the server as Dolphin reads them, so nothing has to be downloaded before a game starts. The streaming comes from [RomM-On-Demand](https://github.com/joonboi/RomM-On-Demand), built in as a submodule from [our fork](https://github.com/ThePrismSystem/RomM-On-Demand). Streamed data is kept in RAM, 2 GB by default, which you can change on the RomM screen.
+- In-game saves and save states download from RomM right before a game boots and upload after you exit it. That covers every game in your RomM library, including copies on the device and games started from another launcher. A failed upload is retried the next time the app opens. If a save changed in both places, the device's copy wins and RomM keeps the other one in the save's history.
+- Cover art comes from your RomM server and downloads in the background. Games without a cover in RomM get one from GameTDB, as in Dolphin.
+- Search filters every tab by title or game ID. A row of letters under the tabs jumps through the grid by first letter and follows your finger as you drag along it.
+- The app has its own ID, so it installs next to official Dolphin with separate settings and saves.
 
-### Desktop
+Frontends that launch Dolphin, such as Cocoon, can launch this app the same way.
 
-* OS
-    * Windows (10 1903 or higher).
-    * Linux.
-    * macOS (11.0 Big Sur or higher).
-    * Unix-like systems other than Linux are not officially supported but might work.
-* Processor
-    * A CPU with SSE2 support.
-    * A modern CPU (3 GHz and Dual Core, not older than 2008) is highly recommended.
-* Graphics
-    * A reasonably modern graphics card (Direct3D 11.1 / OpenGL 3.3).
-    * A graphics card that supports Direct3D 11.1 / OpenGL 4.4 is recommended.
+## Releases
 
-### Android
+Releases follow Dolphin's. When Dolphin publishes a stable release, it's merged into this fork and a matching Android build goes up on the [Releases page](https://github.com/ThePrismSystem/dolphin-romm/releases).
 
-* OS
-    * Android (7.0 Nougat or higher).
-* Processor
-    * A processor with support for 64-bit applications (either ARMv8 or x86-64).
-* Graphics
-    * A graphics processor that supports OpenGL ES 3.0 or higher. Performance varies heavily with [driver quality](https://dolphin-emu.org/blog/2013/09/26/dolphin-emulator-and-opengl-drivers-hall-fameshame/).
-    * A graphics processor that supports standard desktop OpenGL features is recommended for best performance.
+## Setting up RomM
 
-Dolphin can only be installed on devices that satisfy the above requirements. Attempting to install on an unsupported device will fail and display an error message.
+1. Open the app, open the ⋮ menu and choose RomM.
+2. Enter the server address, username and password, then tap Sign in. If the server only answers plain HTTP, the app asks you to allow it. If the server uses a certificate from your own CA, install that CA in Android's settings first.
+3. The first time, the app downloads the library list and reads each game's details, adding games to the grid as it goes. On an AYN Thor, 1,800 games took about 8 minutes. After that the list is cached and restarts are instant. The library list refreshes in the background once a day, or right away with Refresh library.
+
+If a VPN app runs on the device, exclude Dolphin RomM from it, or the app may not reach a server on your local network.
+
+Only ISO, GCM, RVZ, WIA, WBFS, CISO, GCZ, TGC and WAD files from RomM's GameCube and Wii platforms are listed. NFS, DOL and ELF files aren't streamed.
+
+### Known limits
+
+- GameCube saves are synced per game, so they don't appear in RomM's shared memory card for in-browser play.
+- Saves aren't synced if you set a custom Wii NAND folder or a custom GCI folder for Slot A.
+- RomM games stay listed while RomM is unreachable, but they can't start.
+- The Android TV interface has no search or letter bar.
 
 ## Building
 
-You may find building instructions on the appropriate wiki page for your operating system:
-
-* [Windows](https://github.com/dolphin-emu/dolphin/wiki/Building-for-Windows)
-* [Linux](https://github.com/dolphin-emu/dolphin/wiki/Building-for-Linux)
-* [macOS](https://github.com/dolphin-emu/dolphin/wiki/Building-for-macOS)
-* [Android](#android-specific-instructions) <!-- TODO: Create a "Building for Android" wiki page and link it here -->
-* [OpenBSD](https://github.com/dolphin-emu/dolphin/wiki/Building-for-OpenBSD) (unsupported)
-
-Before building, make sure to pull all submodules:
+Build the RomM-On-Demand library first, then build Dolphin for Android as usual (see [Dolphin's readme](https://github.com/dolphin-emu/dolphin#building) and [AndroidSetup.md](AndroidSetup.md)):
 
 ```sh
 git submodule update --init --recursive
+Source/Android/romm/build-libromm.sh arm64-v8a
 ```
 
-### Android-specific instructions
+The script needs git, CMake, Ninja, Perl, make and an Android NDK. It puts `libromm.so` where Gradle picks it up.
 
-These instructions assume familiarity with Android development. If you do not have an
-Android dev environment set up, see [AndroidSetup.md](AndroidSetup.md).
+Edits to Dolphin's own files are kept small and marked with `RomM` or `fork` comments, so Dolphin's releases merge in with few conflicts. Most of the fork's code is in new files under `org.dolphinemu.dolphinemu.romm` and `Source/Android/romm`.
 
-If using Android Studio, import the Gradle project located in `./Source/Android`.
+## License
 
-Android apps are compiled using a build system called Gradle. Dolphin's native component,
-however, is compiled using CMake. The Gradle script will attempt to run a CMake build
-automatically while building the Java code.
+Like Dolphin, Dolphin RomM is licensed under the GNU GPL version 2 or any later version. See [COPYING](COPYING). RomM-On-Demand is under the MIT license.
 
-## Uninstalling
+## Official Dolphin
 
-On Windows, simply remove the extracted directory, unless it was installed with the NSIS installer,
-in which case you can uninstall Dolphin like any other Windows application.
-
-Linux users can run `cat install_manifest.txt | xargs -d '\n' rm` as root from the build directory
-to uninstall Dolphin from their system.
-
-macOS users can simply delete Dolphin.app to uninstall it.
-
-Additionally, you'll want to remove the global user directory if you don't plan on reinstalling Dolphin.
-
-## Command Line Usage
-
-```
-Usage: Dolphin.exe [options]... [FILE]...
-
-Options:
-  --version             show program's version number and exit
-  -h, --help            show this help message and exit
-  -u USER, --user=USER  User folder path
-  -m MOVIE, --movie=MOVIE
-                        Play a movie file
-  -e <file>, --exec=<file>
-                        Load the specified file
-  -n <16-character ASCII title ID>, --nand_title=<16-character ASCII title ID>
-                        Launch a NAND title
-  -C <System>.<Section>.<Key>=<Value>, --config=<System>.<Section>.<Key>=<Value>
-                        Set a configuration option
-  -s <file>, --save_state=<file>
-                        Load the initial save state
-  -d, --debugger        Show the debugger pane and additional View menu options
-  -l, --logger          Open the logger
-  -b, --batch           Run Dolphin without the user interface (Requires
-                        --exec or --nand-title)
-  -c, --confirm         Set Confirm on Stop
-  -v VIDEO_BACKEND, --video_backend=VIDEO_BACKEND
-                        Specify a video backend
-  -a AUDIO_EMULATION, --audio_emulation=AUDIO_EMULATION
-                        Choose audio emulation from [HLE|LLE]
-```
-
-Available DSP emulation engines are HLE (High Level Emulation) and
-LLE (Low Level Emulation). HLE is faster but less accurate whereas
-LLE is slower but close to perfect. Note that LLE has two submodes (Interpreter and Recompiler)
-but they cannot be selected from the command line.
-
-Available video backends are "D3D" and "D3D12" (they are only available on Windows), "OGL", and "Vulkan".
-There's also "Null", which will not render anything, and
-"Software Renderer", which uses the CPU for rendering and
-is intended for debugging purposes only.
-
-## DolphinTool Usage
-```
-usage: dolphin-tool COMMAND -h
-
-commands supported: [convert, verify, header, extract]
-```
-
-```
-Usage: convert [options]... [FILE]...
-
-Options:
-  -h, --help            show this help message and exit
-  -u USER, --user=USER  User folder path, required for temporary processing
-                        files. Will be automatically created if this option is
-                        not set.
-  -i FILE, --input=FILE
-                        Path to disc image FILE.
-  -o FILE, --output=FILE
-                        Path to the destination FILE.
-  -f rvz|iso|gcz|wia, --format=rvz|iso|gcz|wia
-                        Container format to use. Default is RVZ.
-  -s, --scrub           Scrub junk data as part of conversion.
-  -b BLOCK_SIZE, --block_size=BLOCK_SIZE
-                        Block size for GCZ/WIA/RVZ formats, as an integer.
-                        Suggested value for RVZ: 131072 (128 KiB)
-  -c none|zstd|bzip2|lzma|lzma2, --compression=none|zstd|bzip2|lzma|lzma2
-                        Compression method to use when converting to WIA/RVZ.
-                        Suggested value for RVZ: zstd
-  -l COMPRESSION_LEVEL, --compression_level=COMPRESSION_LEVEL
-                        Level of compression for the selected method. Ignored
-                        if 'none'. Suggested value for zstd: 5
-```
-
-```
-Usage: verify [options]...
-
-Options:
-  -h, --help            show this help message and exit
-  -u USER, --user=USER  User folder path, required for temporary processing
-                        files. Will be automatically created if this option is
-                        not set.
-  -i FILE, --input=FILE
-                        Path to input file.
-  -a crc32|md5|sha1|rchash, --algorithm=crc32|md5|sha1|rchash
-                        Optional. Compute and print the digest using the
-                        selected algorithm, then exit.
-```
-
-```
-Usage: header [options]...
-
-Options:
-  -h, --help            show this help message and exit
-  -i FILE, --input=FILE
-                        Path to disc image FILE.
-  -b, --block_size      Optional. Print the block size of GCZ/WIA/RVZ formats,
-then exit.
-  -c, --compression     Optional. Print the compression method of GCZ/WIA/RVZ
-                        formats, then exit.
-  -l, --compression_level
-                        Optional. Print the level of compression for WIA/RVZ
-                        formats, then exit.
-```
-
-```
-Usage: extract [options]...
-
-Options:
-  -h, --help            show this help message and exit
-  -i FILE, --input=FILE
-                        Path to disc image FILE.
-  -o FOLDER, --output=FOLDER
-                        Path to the destination FOLDER.
-  -p PARTITION, --partition=PARTITION
-                        Which specific partition you want to extract.
-  -s SINGLE, --single=SINGLE
-                        Which specific file/directory you want to extract.
-  -l, --list            List all files in volume/partition. Will print the
-                        directory/file specified with --single if defined.
-  -q, --quiet           Mute all messages except for errors.
-  -g, --gameonly        Only extracts the DATA partition.
-```
+For official Dolphin on every platform, see [dolphin-emu.org](https://dolphin-emu.org/) or [dolphin-emu/dolphin](https://github.com/dolphin-emu/dolphin).
