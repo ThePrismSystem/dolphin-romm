@@ -69,6 +69,8 @@ PY
   "curl[core,openssl]:$triplet" "openssl:$triplet" "sqlite3:$triplet" "nlohmann-json:$triplet" \
   --overlay-ports="$overlay" --x-install-root="$deps"
 
+# --exclude-libs keeps the statically linked libc++, curl, OpenSSL and SQLite private to the
+# engine: exported, they would satisfy libmain's own references to those libraries at link time.
 cmake -S "$engine" -B "$work/engine" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
   -DROMM_BUILD_TESTS=OFF -DROMM_BUILD_TOOLS=OFF \
@@ -77,7 +79,8 @@ cmake -S "$engine" -B "$work/engine" -G Ninja \
   -DVCPKG_TARGET_TRIPLET="$triplet" -DVCPKG_INSTALLED_DIR="$deps" \
   -DVCPKG_OVERLAY_PORTS="$overlay" -DANDROID_ABI="$abi" \
   -DANDROID_PLATFORM="android-$api_level" -DANDROID_STL=c++_static \
-  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--exclude-libs,ALL"
 cmake --build "$work/engine" --parallel
 
 rm -rf "$sdk/lib/$abi" "$sdk/include"
@@ -94,4 +97,8 @@ git -C "$engine" rev-parse HEAD > "$sdk/source-commit.txt"
 
 readelf -d "$sdk/lib/$abi/libromm.so" | grep -E 'SONAME.*\[libromm.so\]' > /dev/null
 readelf --dyn-syms --wide "$sdk/lib/$abi/libromm.so" | grep romm_android_set_ca_bundle > /dev/null
+if readelf --dyn-syms --wide "$sdk/lib/$abi/libromm.so" | grep ' FUNC ' | grep -E ' (curl_|SSL_|sqlite3_)|__ndk1' > /dev/null; then
+  echo "libromm.so exports bundled library symbols" >&2
+  exit 1
+fi
 echo "libromm ($abi) staged in $sdk"
