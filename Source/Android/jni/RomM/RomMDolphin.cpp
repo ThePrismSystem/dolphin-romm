@@ -14,6 +14,7 @@
 #include "Common/VirtualFile.h"
 #include "RomMEngine.h"
 #include "VideoCommon/StreamingStats.h"
+#include "VideoCommon/VideoEvents.h"
 
 namespace RomMDolphin
 {
@@ -64,5 +65,11 @@ void Install()
 {
   File::RegisterVirtualFileScheme("romm://", {.open = OpenPath, .stat = StatPath});
   StreamingStats::SetProvider(PanelLines);
+  // Frames repeated because the game has no new one don't count.
+  static const Common::EventHook s_frame_hook =
+      GetVideoEvents().after_present_event.Register([](const PresentInfo& info) {
+        if (info.reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
+          RomM::FrameShown();
+      });
 }
 }  // namespace RomMDolphin
