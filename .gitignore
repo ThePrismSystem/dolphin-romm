@@ -49,3 +49,6 @@ CMakeLists.txt.user
 CMakeUserPresets.json
 # Ignore FetchContent source directory
 .FetchContent/
+
+# Local planning documents
+docs/superpowers/
