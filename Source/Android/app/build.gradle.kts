@@ -206,8 +206,10 @@ fun getGitVersion(): String {
 
 fun getBuildVersionCode(): Int {
     try {
+        // Every commit counts, not only the first parents as upstream does, so that merging a branch
+        // never lowers the number: Android refuses to update to a lower one.
         val commitCount = Integer.valueOf(
-            ProcessBuilder("git", "rev-list", "--first-parent", "--count", "HEAD")
+            ProcessBuilder("git", "rev-list", "--count", "HEAD")
                 .directory(project.rootDir)
                 .redirectOutput(ProcessBuilder.Redirect.PIPE)
                 .redirectError(ProcessBuilder.Redirect.PIPE)
