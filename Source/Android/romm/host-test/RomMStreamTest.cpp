@@ -9,11 +9,13 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -71,6 +73,43 @@ std::vector<CatalogFile> ListFiles(romm_engine_t* engine)
                      entry.get("filename").get<std::string>()});
   }
   return files;
+}
+
+picojson::value EngineStats(romm_engine_t* engine)
+{
+  size_t required = 0;
+  EXPECT_EQ(romm_engine_stats(engine, nullptr, 0, &required), ROMM_ERROR_BUFFER_TOO_SMALL);
+  std::string buffer(required, '\0');
+  EXPECT_EQ(romm_engine_stats(engine, buffer.data(), buffer.size(), &required), ROMM_OK);
+  buffer.resize(required - 1);
+  picojson::value stats;
+  EXPECT_TRUE(picojson::parse(stats, buffer).empty());
+  return stats;
+}
+
+// Whether any block of a file is stored under the storage cache folder `dir`.
+bool HasStoredBlock(const std::filesystem::path& dir)
+{
+  std::error_code ec;
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(dir, ec))
+  {
+    if (entry.path().extension() == ".blk")
+      return true;
+  }
+  return false;
+}
+
+// Polls `done` every 100 ms for up to 10 seconds.
+template <typename F>
+bool Eventually(F done)
+{
+  for (int i = 0; i < 100; ++i)
+  {
+    if (done())
+      return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  return done();
 }
 }  // namespace
 
@@ -204,4 +243,39 @@ TEST_F(RomMStreamTest, GameListCacheKeepsStreamedGamesAcrossRestarts)
   EXPECT_FALSE(restarted.Update(paths));
   EXPECT_FALSE(restarted.UpdateAdditionalMetadata());
   EXPECT_TRUE(RomM::TakeOpenedFileIds().empty()) << "a restart read streamed games again";
+}
+
+// New cache settings apply while connected, once no file is open, without signing in again.
+TEST_F(RomMStreamTest, CacheSettingsApplyWhileConnected)
+{
+  const std::filesystem::path storage = m_dir / "storage";
+  const std::string settings = R"({"cache":{"disk":{"path":")" + storage.string() +
+                               R"(","max_size_mib":2048}}})";
+  const auto apply = [&] { return romm_engine_set_settings(m_engine, settings.c_str()); };
+  const CatalogFile& file = m_files.front();
+
+  romm_handle_t handle = 0;
+  ASSERT_EQ(romm_engine_open_file(m_engine, file.id, &handle), ROMM_OK);
+  EXPECT_EQ(apply(), ROMM_ERROR_INVALID_STATE) << "applied with a file open";
+  ASSERT_EQ(romm_engine_close_file(m_engine, handle), ROMM_OK);
+
+  // A download the file started may take a moment to stop.
+  romm_result_t applied = ROMM_ERROR_INVALID_STATE;
+  ASSERT_TRUE(Eventually([&] {
+    applied = apply();
+    return applied != ROMM_ERROR_INVALID_STATE;
+  }));
+  ASSERT_EQ(applied, ROMM_OK) << romm_result_string(applied);
+  const picojson::value stats = EngineStats(m_engine).get("cache");
+  ASSERT_TRUE(stats.is<picojson::object>());
+  EXPECT_TRUE(stats.get("disk_usable").evaluate_as_boolean());
+  EXPECT_EQ(stats.get("disk_max_bytes").to_str(), std::to_string(2048ULL * 1024 * 1024));
+
+  ASSERT_EQ(romm_engine_open_file(m_engine, file.id, &handle), ROMM_OK);
+  std::array<u8, 16> head{};
+  size_t count = 0;
+  EXPECT_EQ(romm_engine_read_at(m_engine, handle, 0, head.data(), head.size(), &count), ROMM_OK);
+  EXPECT_EQ(count, head.size());
+  EXPECT_EQ(romm_engine_close_file(m_engine, handle), ROMM_OK);
+  EXPECT_TRUE(Eventually([&] { return HasStoredBlock(storage); }));
 }
