@@ -22,7 +22,8 @@ struct Line
   bool warning = false;
 };
 
-// Called on the video thread once a frame while the panel is on. No lines, no panel.
+// Called on the video thread once a frame while the panel is on. The panel is
+// hidden when there are no lines.
 using Provider = std::function<std::vector<Line>()>;
 void SetProvider(Provider provider);
 
