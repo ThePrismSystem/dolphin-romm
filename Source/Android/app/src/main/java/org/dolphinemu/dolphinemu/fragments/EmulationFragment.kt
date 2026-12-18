@@ -217,7 +217,8 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
         if (NativeLibrary.IsUninitialized()) {
             // RomM: get this game's RomM saves before Dolphin starts booting
             val rommPaths = if (launchSystemMenu || NetplayManager.activeSession?.isLaunching == true) null else gamePaths
-            if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.holdBoot(rommPaths, { activity?.takeIf { isAdded }?.supportFragmentManager }) {
+            val rommPath = rommPaths?.firstOrNull()
+            if (rommPath != null && io.github.theprismsystem.romm.sync.RomMSaveSync.holdBoot(rommPath, { activity?.takeIf { isAdded }?.supportFragmentManager }) {
                     if (isAdded) {
                         if (NativeLibrary.HasSurface()) runWithValidSurface() else runWhenSurfaceIsValid = true
                     }
@@ -263,7 +264,7 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
                         "Cannot start emulation without any game paths"
                     }
                     NativeLibrary.Run(paths, riivolution)
-                    org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.afterExit(paths) // RomM
+                    paths.firstOrNull()?.let { io.github.theprismsystem.romm.sync.RomMSaveSync.afterExit(it) } // RomM
                 }
                 EmulationActivity.stopIgnoringLaunchRequests()
             }, "NativeEmulation")

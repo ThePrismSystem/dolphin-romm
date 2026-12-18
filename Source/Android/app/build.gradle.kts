@@ -170,6 +170,8 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
 
+    implementation(project(":romm-kit")) // RomM
+
     implementation(libs.filepicker)
 
     // Jetpack Compose
