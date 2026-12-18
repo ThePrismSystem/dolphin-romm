@@ -30,7 +30,8 @@
 #include "UICommon/GameFile.h"
 #include "UICommon/GameFileCache.h"
 #include "UICommon/UICommon.h"
-#include "jni/RomM/RomMStream.h"
+#include "RomMEngine.h"
+#include "jni/RomM/RomMDolphin.h"
 
 namespace
 {
@@ -103,6 +104,7 @@ protected:
     for (const CatalogFile& file : m_files)
       known.emplace(file.id, RomM::KnownFile{PathOf(file), file.size});
     RomM::InstallEngine(m_engine);
+    RomMDolphin::Install();
     RomM::SetKnownFiles(known);
     RomM::TakeOpenedFileIds();
   }

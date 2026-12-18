@@ -67,7 +67,10 @@ PRIVATE
     ${PROJECT_SOURCE_DIR}/Externals/VulkanMemoryAllocator/include
 )
 
-include(RomM/RomM.cmake)  # RomM
+# RomM: stream games from a RomM server through the RomM kit in RomM-On-Demand.
+include(${PROJECT_SOURCE_DIR}/Externals/RomM-On-Demand/android/native/RomMKit.cmake)  # RomM
+romm_kit_add(main ${PROJECT_SOURCE_DIR}/Source/Android/romm/sdk/lib/${ANDROID_ABI}/libromm.so)  # RomM
+target_sources(main PRIVATE RomM/RomMDolphin.cpp RomM/RomMDolphin.h)  # RomM
 
 file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/Source/Android/app/src/main/assets/)
 file(REMOVE_RECURSE ${PROJECT_SOURCE_DIR}/Source/Android/app/src/main/assets/Sys/)
