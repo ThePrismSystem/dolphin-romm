@@ -5,6 +5,8 @@
 
 #include <jni.h>
 
+#include "jni/RomM/RomMDolphin.h"  // RomM
+
 static constexpr jint JNI_VERSION = JNI_VERSION_1_6;
 
 static JavaVM* s_java_vm;
@@ -1070,6 +1072,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved)
   s_emulation_activity_open_menu = env->GetMethodID(emulation_activity_class, "openMenu", "()V");
   env->DeleteLocalRef(emulation_activity_class);
 
+  RomMDolphin::Install();  // RomM
   return JNI_VERSION;
 }
 

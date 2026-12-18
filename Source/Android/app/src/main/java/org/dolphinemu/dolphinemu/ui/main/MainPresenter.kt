@@ -195,7 +195,7 @@ class MainPresenter(private val mainView: MainView, private val activity: Fragme
         }
 
         R.id.menu_romm -> { // RomM
-            org.dolphinemu.dolphinemu.romm.RomMSettingsActivity.launch(activity)
+            io.github.theprismsystem.romm.ui.RomMSettingsActivity.launch(activity)
             true
         }
 

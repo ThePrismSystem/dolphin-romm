@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package org.dolphinemu.dolphinemu.romm
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DolphinRomMRulesTest {
+    private fun game(path: String, id: String, revision: Int = 0, disc: Int = 0) =
+        GameInfo(path, id, revision, disc)
+
+    @Test
+    fun acceptsOnlyFormatsDolphinCanStream() {
+        for (name in listOf("a.iso", "a.GCM", "a.rvz", "a.wia", "a.wbfs", "a.ciso", "a.gcz", "a.tgc", "a.wad")) {
+            assertTrue(name, DolphinRomMRules.isSupportedFileName(name))
+        }
+        for (name in listOf("a.nfs", "a.dol", "a.elf", "a.json", "manual.pdf", "noext")) {
+            assertFalse(name, DolphinRomMRules.isSupportedFileName(name))
+        }
+    }
+
+    @Test
+    fun hidesRomMCopiesOfGamesThatAreOnTheDevice() {
+        val local = game("/sdcard/Melee.iso", "GALE01")
+        val remote = game("romm://1/Melee.rvz", "GALE01")
+        val otherRegion = game("romm://2/Melee (Europe).rvz", "GALP01")
+        val otherRevision = game("romm://3/Melee (Rev 2).rvz", "GALE01", revision = 2)
+        val disc2 = game("romm://4/Game (Disc 2).rvz", "GXXE01", disc = 1)
+        val localDisc1 = game("/sdcard/Game (Disc 1).iso", "GXXE01", disc = 0)
+
+        val all = listOf(local, remote, otherRegion, otherRevision, disc2, localDisc1)
+        val shown = DolphinRomMRules.visibleGames(all) { it }
+
+        assertEquals(listOf(local, otherRegion, otherRevision, disc2, localDisc1), shown)
+    }
+
+    @Test
+    fun leavesGamesWithoutAnIdAlone() {
+        val a = game("/sdcard/homebrew.iso", "")
+        val b = game("romm://9/homebrew.iso", "")
+        assertEquals(listOf(a, b), DolphinRomMRules.visibleGames(listOf(a, b)) { it })
+    }
+
+    @Test
+    fun mapsGameIdsToTheRomOfTheFirstDisc() {
+        val romOfFile = mapOf(1L to 100L, 2L to 200L, 3L to 300L, 4L to 400L)
+        val games = listOf(
+            game("/sdcard/Melee.iso", "GALE01"),
+            game("romm://2/Game (Disc 2).rvz", "GXXE01", disc = 1),
+            game("romm://1/Game (Disc 1).rvz", "GXXE01", disc = 0),
+            game("romm://3/Melee.rvz", "GALE01"),
+            game("romm://4/Melee (Rev 1).rvz", "GALE01", revision = 1),
+            game("romm://99/Unknown.rvz", "GUNK01"),
+        )
+
+        val links = DolphinRomMRules.links(games, romOfFile) { it }
+
+        assertEquals(100L, links["GXXE01"]?.romId)
+        assertEquals(1L, links["GXXE01"]?.fileId)
+        assertEquals(400L, links["GALE01"]?.romId)
+        assertNull(links["GUNK01"])
+    }
+
+    @Test
+    fun namesTheGridTabOfEachPlatform() {
+        assertEquals(mapOf("ngc" to "GAMECUBE", "wii" to "WII"), DolphinRomMRules.TABS_BY_SLUG)
+    }
+}

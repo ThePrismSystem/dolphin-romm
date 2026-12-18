@@ -7,7 +7,7 @@ Only the Android app is changed. Everything else is upstream Dolphin.
 ## What's different
 
 - Sign in to a RomM server and its GameCube and Wii games show up in the game grid next to the games on the device. A game you also have on the device is listed once, as the local copy.
-- Games are streamed from the server as Dolphin reads them, so nothing has to be downloaded before a game starts. The streaming comes from [RomM-On-Demand](https://github.com/joonboi/RomM-On-Demand), built in as a submodule from [our fork](https://github.com/ThePrismSystem/RomM-On-Demand). Streamed data is kept in RAM, 2 GB by default, which you can change on the RomM screen.
+- Games are streamed from the server as Dolphin reads them, so nothing has to be downloaded before a game starts. The streaming comes from [RomM-On-Demand](https://github.com/joonboi/RomM-On-Demand), built in as a submodule from [our fork](https://github.com/ThePrismSystem/RomM-On-Demand). Streamed data is kept in RAM (2 GB by default) and in a storage cache on internal storage or an SD card (4 GB by default), so a game doesn't download the same parts twice. A game that fits in the storage cache is downloaded whole while you play. All three can be changed on the RomM screen.
 - In-game saves and save states download from RomM right before a game boots and upload after you exit it. That covers every game in your RomM library, including copies on the device and games started from another launcher. A failed upload is retried the next time the app opens. If a save changed in both places, the device's copy wins and RomM keeps the other one in the save's history.
 - Cover art comes from your RomM server and downloads in the background. Games without a cover in RomM get one from GameTDB, as in Dolphin.
 - Search filters every tab by title or game ID. A row of letters under the tabs jumps through the grid by first letter and follows your finger as you drag along it.
@@ -42,7 +42,7 @@ Build the RomM-On-Demand library first, then build Dolphin for Android as usual 
 
 ```sh
 git submodule update --init --recursive
-Source/Android/romm/build-libromm.sh arm64-v8a
+Externals/RomM-On-Demand/android/build-libromm.sh arm64-v8a Source/Android/romm/sdk
 ```
 
 The script needs git, CMake, Ninja, Perl, make and an Android NDK. It puts `libromm.so` where Gradle picks it up.

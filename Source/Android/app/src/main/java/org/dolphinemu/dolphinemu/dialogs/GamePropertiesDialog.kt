@@ -72,10 +72,10 @@ class GamePropertiesDialog : DialogFragment() {
             }
         }
 
-        if (org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.canPick(path, gameId)) { // RomM
+        if (io.github.theprismsystem.romm.sync.RomMSaveSync.canPick(path)) { // RomM
             itemsBuilder.add(R.string.romm_saves_menu) { _, _ ->
                 val activity = requireActivity()
-                org.dolphinemu.dolphinemu.romm.sync.RomMSaveSync.openPicker(path) {
+                io.github.theprismsystem.romm.sync.RomMSaveSync.openPicker(path) {
                     activity.takeUnless { it.isFinishing || it.isDestroyed }?.supportFragmentManager
                 }
             }

@@ -56,12 +56,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ~/.cache/dolphin-romm/vcpkg
+            ~/.cache/romm-kit/vcpkg
             ~/.cache/vcpkg/archives
-          key: vcpkg-${{ hashFiles('Externals/RomM-On-Demand/packaging/common/vcpkg-revision.txt', 'Source/Android/romm/build-libromm.sh') }}
+          key: vcpkg-${{ hashFiles('Externals/RomM-On-Demand/packaging/common/vcpkg-revision.txt', 'Externals/RomM-On-Demand/android/build-libromm.sh') }}
 
       - name: Build RomM-On-Demand
-        run: Source/Android/romm/build-libromm.sh arm64-v8a
+        run: Externals/RomM-On-Demand/android/build-libromm.sh arm64-v8a Source/Android/romm/sdk
 
       - name: Build the APK
         working-directory: Source/Android

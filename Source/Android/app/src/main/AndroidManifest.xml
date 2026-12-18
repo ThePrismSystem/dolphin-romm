@@ -145,12 +145,6 @@
             android:exported="false"
             android:theme="@style/Theme.Dolphin.Main" />
 
-        <!-- RomM -->
-        <activity
-            android:name=".romm.RomMSettingsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Dolphin.Main" />
-
         <activity
             android:name=".features.riivolution.ui.RiivolutionBootActivity"
             android:exported="false"

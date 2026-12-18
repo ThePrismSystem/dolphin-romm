@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.viewpager.widget.ViewPager
+import io.github.theprismsystem.romm.RomMManager
 import org.dolphinemu.dolphinemu.R
 import org.dolphinemu.dolphinemu.ui.platform.PlatformTab
 import org.dolphinemu.dolphinemu.ui.theme.DolphinTheme
@@ -39,7 +40,7 @@ object RomMScanBar {
 @Composable
 private fun ScanBar(tab: PlatformTab) {
     val scan by RomMManager.scan.collectAsState()
-    val progress = scan?.byTab?.get(tab) ?: return
+    val progress = scan?.byTab?.get(tab.name) ?: return
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
             stringResource(R.string.romm_scan_progress, progress.read, progress.total),
