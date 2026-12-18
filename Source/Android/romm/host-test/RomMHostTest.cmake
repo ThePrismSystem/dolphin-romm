@@ -8,6 +8,7 @@ add_dolphin_test(RomMStreamTest
   ${CMAKE_CURRENT_LIST_DIR}/RomMStreamTest.cpp
   ${PROJECT_SOURCE_DIR}/Source/Android/jni/RomM/RomMDolphin.cpp
   ${ROMM_KIT_NATIVE}/RomMEngine.cpp
+  ${ROMM_KIT_NATIVE}/RomMLaunch.cpp
   ${ROMM_KIT_NATIVE}/RomMStreamStats.cpp
 )
 target_include_directories(RomMStreamTest PRIVATE
