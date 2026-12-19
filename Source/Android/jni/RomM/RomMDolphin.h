@@ -11,4 +11,11 @@ namespace RomMDolphin
 // Registers the "romm://" scheme and the stats panel provider. Call once, before the game list
 // is read; files open once the kit's engine is installed.
 void Install();
+
+// The player quits: ends the reads that wait for the server.
+void Quit();
+
+// Whether a dialog would never be answered: the UI thread waits for the CPU thread while emulation
+// stops, and a read that ends early makes the CPU thread report a disc error.
+bool IsDialogStuck();
 }  // namespace RomMDolphin
