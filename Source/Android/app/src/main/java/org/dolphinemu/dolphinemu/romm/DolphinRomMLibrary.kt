@@ -12,9 +12,15 @@ import org.dolphinemu.dolphinemu.romm.sync.DolphinSaveAdapter
 import org.dolphinemu.dolphinemu.romm.sync.SyncStateMigration
 import org.dolphinemu.dolphinemu.services.GameFileCacheManager
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** Dolphin's game list and covers on top of the RomM kit. */
 object DolphinRomMLibrary {
+    /** RomM's names by path, kept until the game list is rebuilt. */
+    private val names = ConcurrentHashMap<String, String>()
+
+    @Volatile private var firstDiscs: Map<Long, Long> = emptyMap()
+
     fun initialize(context: Context) {
         RomMSaveSync.install(DolphinSaveAdapter)
         val catchUp = RomMManager.onEngineStarted
@@ -37,14 +43,25 @@ object DolphinRomMLibrary {
      * each game ID belongs to and returns the games to show, without RomM copies of local games.
      */
     fun onGamesScanned(games: Array<GameFile>): Array<GameFile> {
+        names.clear()
         val infos = games.associateWith { GameInfo(it.getPath(), it.getGameId(), it.getRevision(), it.getDiscNumber()) }
         val all = games.toList()
+        val romIds = RomMManager.romIdsByFileId()
+        firstDiscs = DolphinRomMRules.firstDiscs(all, romIds) { infos.getValue(it) }
         RomMManager.onGamesScanned(
             all.map { it.getPath() }.filter(RomMPaths::isRomMPath).toSet(),
-            DolphinRomMRules.links(all, RomMManager.romIdsByFileId()) { infos.getValue(it) },
+            DolphinRomMRules.links(all, romIds) { infos.getValue(it) },
         )
-        return DolphinRomMRules.visibleGames(all) { infos.getValue(it) }.toTypedArray()
+        return DolphinRomMRules.visibleGames(all, romIds) { infos.getValue(it) }.toTypedArray()
     }
+
+    /** RomM's name for the game at [path]; null for games that don't come from RomM. */
+    fun nameOf(path: String): String? =
+        names[path] ?: RomMManager.fileForPath(path)?.let(DolphinRomMRules::name)?.also { names[path] = it }
+
+    /** The ROM whose saves a game uses: that of its first disc, or null for its own. */
+    fun savesOf(game: GameFile, romId: Long): Long? =
+        if (game.getDiscNumber() == 0) null else firstDiscs[romId] ?: RomMManager.linkForKey(game.getGameId())?.romId
 
     private fun romIdOf(game: GameFile): Long? = RomMManager.romIdFor(game.getPath(), game.getGameId().ifEmpty { null })
 

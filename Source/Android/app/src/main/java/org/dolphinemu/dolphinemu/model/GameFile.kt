@@ -5,6 +5,7 @@ package org.dolphinemu.dolphinemu.model
 import androidx.annotation.Keep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.dolphinemu.dolphinemu.romm.DolphinRomMLibrary
 
 @Keep
 class GameFile private constructor(private val pointer: Long) {
@@ -12,7 +13,11 @@ class GameFile private constructor(private val pointer: Long) {
 
     external fun getPlatform(): Int
 
-    external fun getTitle(titleDatabase: TitleDatabase?): String
+    // RomM: games from RomM have the name that RomM shows.
+    fun getTitle(titleDatabase: TitleDatabase?): String =
+        DolphinRomMLibrary.nameOf(getPath()) ?: getTitleInternal(titleDatabase)
+
+    external private fun getTitleInternal(titleDatabase: TitleDatabase?): String
 
     external fun getDescription(): String
 
