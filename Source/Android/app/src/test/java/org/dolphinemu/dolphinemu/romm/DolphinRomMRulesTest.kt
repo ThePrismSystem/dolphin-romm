@@ -2,6 +2,7 @@
 
 package org.dolphinemu.dolphinemu.romm
 
+import io.github.theprismsystem.romm.RomMFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,6 +36,17 @@ class DolphinRomMRulesTest {
         val shown = DolphinRomMRules.visibleGames(all) { it }
 
         assertEquals(listOf(local, otherRegion, otherRevision, disc2, localDisc1), shown)
+    }
+
+    @Test
+    fun namesGamesTheWayRomMDoes() {
+        fun name(romName: String?) =
+            DolphinRomMRules.name(RomMFile(fileId = 1, romId = 2, filename = "game.iso", sizeBytes = 3, romName = romName))
+
+        // This hack has the game ID and banner of Pokémon XD.
+        assertEquals("Pokémon XG: Next Gen", name("Pokémon XG: Next Gen"))
+        assertNull(name(null))
+        assertNull(name(" "))
     }
 
     @Test

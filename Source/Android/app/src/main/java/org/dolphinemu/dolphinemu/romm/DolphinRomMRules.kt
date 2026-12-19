@@ -2,6 +2,7 @@
 
 package org.dolphinemu.dolphinemu.romm
 
+import io.github.theprismsystem.romm.RomMFile
 import io.github.theprismsystem.romm.RomMGameLink
 import io.github.theprismsystem.romm.RomMGameList
 import io.github.theprismsystem.romm.RomMPaths
@@ -15,6 +16,12 @@ object DolphinRomMRules {
 
     /** The game-grid tab (a PlatformTab name) of each RomM platform Dolphin plays. */
     val TABS_BY_SLUG = mapOf("ngc" to "GAMECUBE", "wii" to "WII")
+
+    /**
+     * RomM's name for a game, if it has one. Dolphin names games by their game ID, and many hacks
+     * still have the ID of the original.
+     */
+    fun name(file: RomMFile): String? = file.romName?.takeIf { it.isNotBlank() }
 
     fun isSupportedFileName(name: String): Boolean = RomMPaths.hasExtension(name, EXTENSIONS)
 
