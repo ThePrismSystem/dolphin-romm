@@ -53,7 +53,7 @@ JNIEXPORT jint JNICALL Java_org_dolphinemu_dolphinemu_model_GameFile_getPlatform
   return static_cast<jint>(GetRef(env, obj)->GetPlatform());
 }
 
-JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_model_GameFile_getTitle(
+JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_model_GameFile_getTitleInternal(
     JNIEnv* env, jobject obj, jobject j_title_database)
 {
   const Core::TitleDatabase* title_database = TitleDatabaseFromJava(env, j_title_database);

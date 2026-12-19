@@ -12,9 +12,13 @@ import org.dolphinemu.dolphinemu.romm.sync.DolphinSaveAdapter
 import org.dolphinemu.dolphinemu.romm.sync.SyncStateMigration
 import org.dolphinemu.dolphinemu.services.GameFileCacheManager
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** Dolphin's game list and covers on top of the RomM kit. */
 object DolphinRomMLibrary {
+    /** RomM's names by path, kept until the game list is rebuilt. */
+    private val names = ConcurrentHashMap<String, String>()
+
     fun initialize(context: Context) {
         RomMSaveSync.install(DolphinSaveAdapter)
         val catchUp = RomMManager.onEngineStarted
@@ -37,6 +41,7 @@ object DolphinRomMLibrary {
      * each game ID belongs to and returns the games to show, without RomM copies of local games.
      */
     fun onGamesScanned(games: Array<GameFile>): Array<GameFile> {
+        names.clear()
         val infos = games.associateWith { GameInfo(it.getPath(), it.getGameId(), it.getRevision(), it.getDiscNumber()) }
         val all = games.toList()
         RomMManager.onGamesScanned(
@@ -45,6 +50,10 @@ object DolphinRomMLibrary {
         )
         return DolphinRomMRules.visibleGames(all) { infos.getValue(it) }.toTypedArray()
     }
+
+    /** RomM's name for the game at [path]; null for games that don't come from RomM. */
+    fun nameOf(path: String): String? =
+        names[path] ?: RomMManager.fileForPath(path)?.let(DolphinRomMRules::name)?.also { names[path] = it }
 
     private fun romIdOf(game: GameFile): Long? = RomMManager.romIdFor(game.getPath(), game.getGameId().ifEmpty { null })
 
