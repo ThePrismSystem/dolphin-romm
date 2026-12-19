@@ -74,6 +74,7 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
         // The new Surface created here will get passed to the native code via onSurfaceChanged.
         val surfaceView = binding.surfaceEmulation
         surfaceView.holder.addCallback(this)
+        io.github.theprismsystem.romm.ui.RomMLaunchBar.addTo(binding.root) // RomM
 
         inputOverlay = binding.surfaceInputOverlay
 
