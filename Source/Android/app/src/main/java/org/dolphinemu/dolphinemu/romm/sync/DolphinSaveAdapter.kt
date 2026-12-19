@@ -7,6 +7,7 @@ import io.github.theprismsystem.romm.sync.SaveAdapter
 import io.github.theprismsystem.romm.sync.SaveMember
 import io.github.theprismsystem.romm.sync.SaveSets
 import io.github.theprismsystem.romm.sync.SaveTarget
+import org.dolphinemu.dolphinemu.romm.DolphinRomMLibrary
 import org.dolphinemu.dolphinemu.services.GameFileCacheManager
 import org.dolphinemu.dolphinemu.ui.platform.Platform
 import org.dolphinemu.dolphinemu.utils.DirectoryInitialization
@@ -94,11 +95,15 @@ object DolphinSaveAdapter : SaveAdapter {
     override fun target(path: String): SaveTarget? {
         val game = runCatching { GameFileCacheManager.addOrGet(path) }.getOrNull() ?: return null
         val gameId = game.getGameId().ifEmpty { return null }
-        // A streamed game knows its ROM directly; any other game is matched by game ID.
+        // A streamed game knows its ROM directly; any other game is matched by game ID and file name.
         val romId = RomMManager.romIdFor(path, gameId) ?: return null
-        val fileName = RomMManager.fileForPath(path)?.filename ?: RomMManager.linkForKey(gameId)?.fileName ?: gameId
+        val fileName = RomMManager.fileForPath(path)?.filename ?: RomMManager.linkFor(path, gameId)?.fileName ?: gameId
         val title = runCatching { game.getTitle(GameFileCacheManager.getTitleDatabase()) }.getOrNull() ?: gameId
-        return SaveTarget(gameId, romId, title, fileName.substringBeforeLast('.'), detail = game.getPlatform().toString())
+        return SaveTarget(
+            gameId, romId, title, fileName.substringBeforeLast('.'),
+            detail = game.getPlatform().toString(),
+            savesOf = DolphinRomMLibrary.savesOf(game, romId),
+        )
     }
 
     override fun saveRoot(target: SaveTarget): File = if (isGameCube(target)) userDir() else File(userDir(), "Wii")
