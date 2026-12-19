@@ -68,6 +68,7 @@
 #include "jni/AndroidCommon/AndroidCommon.h"
 #include "jni/AndroidCommon/IDCache.h"
 #include "jni/HotkeyScheduler.h"
+#include "jni/RomM/RomMDolphin.h"  // RomM
 
 namespace
 {
@@ -207,6 +208,9 @@ static bool MsgAlert(const char* caption, const char* text, bool yes_no, Common:
 {
   __android_log_print(ANDROID_LOG_ERROR, DOLPHIN_TAG, "[NativeLibrary] Alert: %s", text);
 
+  if (RomMDolphin::IsDialogStuck())  // RomM
+    return false;
+
   JNIEnv* env = IDCache::GetEnvForThread();
 
   jstring j_caption = ToJString(env, caption);
@@ -261,6 +265,7 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ResetEmulati
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_StopEmulation(JNIEnv*, jclass)
 {
   Core::Stop(Core::System::GetInstance());
+  RomMDolphin::Quit();  // RomM: a game that is still booting has no state to stop
 
   // Kick the waiting event
   s_update_main_frame_event.Set();

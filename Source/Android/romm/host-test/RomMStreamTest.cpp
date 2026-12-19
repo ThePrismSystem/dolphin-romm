@@ -225,9 +225,13 @@ TEST_F(RomMStreamTest, GameListCacheKeepsStreamedGamesAcrossRestarts)
   // As on Android, where the app fetches covers itself.
   Config::SetCurrent(Config::MAIN_USE_GAME_COVERS, false);
 
+  // A file that isn't a game isn't kept, so it is read every time.
   std::vector<std::string> paths;
   for (const CatalogFile& file : m_files)
-    paths.push_back(PathOf(file));
+  {
+    if (UICommon::GameFile(PathOf(file)).IsValid())
+      paths.push_back(PathOf(file));
+  }
 
   UICommon::GameFileCache cache;
   ASSERT_TRUE(cache.Update(paths));

@@ -12,6 +12,8 @@
 
 #include "Common/CommonTypes.h"
 #include "Common/VirtualFile.h"
+#include "Core/Core.h"
+#include "Core/System.h"
 #include "RomMEngine.h"
 #include "VideoCommon/StreamingStats.h"
 #include "VideoCommon/VideoEvents.h"
@@ -71,5 +73,22 @@ void Install()
         if (info.reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
           RomM::FrameShown();
       });
+  // Comes before Core::Stop waits for the CPU thread, which may be waiting for a read.
+  static const Common::EventHook s_state_hook =
+      Core::AddOnStateChangedCallback([](Core::State state) {
+        if (state == Core::State::Stopping)
+          Quit();
+      });
+}
+
+void Quit()
+{
+  RomM::QuitGame();
+}
+
+bool IsDialogStuck()
+{
+  return Core::IsCPUThread() &&
+         Core::GetState(Core::System::GetInstance()) == Core::State::Stopping;
 }
 }  // namespace RomMDolphin
